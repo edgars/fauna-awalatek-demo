@@ -1,8 +1,8 @@
 {
   "change": "002-main-configurations",
   "branch": "change/002",
-  "etapa": "implementar",
-  "situacao": "concluida",
+  "etapa": "verificar",
+  "situacao": "pronta",
   "tentativas": 3,
   "commitInicial": "682ae76",
   "historico": [
@@ -47,6 +47,13 @@
       "corrige": "orquestracao/002/revisao.md (intento 2, itens 1 e 2)",
       "verificacao": "vitest 82/82, typecheck ok, lint ok, next build ok, openspec validate --strict valid",
       "achados": "A-002-09"
+    },
+    {
+      "etapa": "verificar",
+      "data": "2026-12-17",
+      "situacao": "pronta",
+      "verificacao": "npm ci, npm test 82/82, typecheck, lint, openspec validate --strict, migração sem diferença do schema, playwright 8 passed/4 skipped por perfil, smoke com banco descartável; telas administrativas só vistas sem sessão (035 pendente); Docker não verificado",
+      "relatorio": "orquestracao/002/verificacao.md"
     }
   ]
 }
