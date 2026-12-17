@@ -29,7 +29,7 @@ one is `bloqueada` too, with the reason.
 State (`pendente`, `arquivada`, `bloqueada`), kept in sync with `orquestracao/estado.json`:
 
 ```
-   1. 001-project-foundation               pendente   depende de: —
+   1. 001-project-foundation               arquivada   depende de: —
    2. 035-auth-and-access                  pendente   depende de: 001
    3. 002-main-configurations              pendente   depende de: 001
    4. 003-main-emergencytypes              pendente   depende de: 001

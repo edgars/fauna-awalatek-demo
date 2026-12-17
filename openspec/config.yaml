@@ -10,7 +10,7 @@ context: |
   The legacy is the source of truth and the pack is a starting point: an error of the pack against the legacy is corrected and recorded (ACHADOS.md achado A-NN, or orquestracao/NNN/decisoes.md A-NNN-01), never a reason to stop the change. The Preparar step applies the achados of its change before implementing.
   Stack (from the RNC Architecture Canvas — do not invent another): frontend nextjs + shadcn/ui; backend nextjs + prisma; database sqlite; deployment docker-compose; SSO off.
   UI library: shadcn/ui (https://ui.shadcn.com) — every screen uses its components; never a second library.
-  Locale es-MX: dates DD/MM/YYYY, currency symbol COL. Input masks are requirements of 001-project-foundation (capability locale-and-formats); the Mask and Behavior columns of each change's design.md say which field gets which.
+  Locale es-MX: dates DD/MM/YYYY, currency symbol COL. Formats are requirements of 001-project-foundation (capability locale-and-formats: date, date-time, number, currency; no ViaCEP/IBGE nor document masks, A-001-03); the Mask and Behavior columns of each change's design.md say which field gets which.
   Precedence when documents seem to disagree: author directives (below, VERBATIM) > explicit canvas configuration > derived decisions > defaults.
   Business rules are cited by their stable key RK-<12 hex>, never by BR-nnn.
   NEEDS REVIEW marks a rule that is ambiguous in the legacy source: implement the most probable reading and leave a TODO(review) comment with its RK key.
@@ -50,6 +50,9 @@ context: |
   D-30 Empresa ativa (036) guardada em cookie assinado, apagado no logout; set_company só aceita empresa do próprio usuário (403 nas outras, // TODO(review)).
   D-31 Sessão web (035) na tabela auth_session e refresh tokens na tabela auth_refresh_token com blacklistedAt; primeiro administrador criado por scripts/create-superuser.ts.
   D-32 PWA do formulário público (041) reproduzida: manifesto + service worker no escopo /public/, nome por variável de ambiente (padrão "Parex Fauna").
+  D-001-01 Edição parcial: APIs de tela usam PATCH /:id com só os campos alterados; o formulário base envia o diff.
+  D-001-02 Paginação: size padrão 100 (padrão do Django admin do legado), máximo 100; resposta {items,total,page,size}.
+  D-001-03 Testes: Vitest (unidade e API com sqlite descartável) e Playwright (smoke e e2e, prints a 1366 e 390 px).
 
 rules:
   proposal:

@@ -16,7 +16,8 @@
       "ordem": 1,
       "change": "001-project-foundation",
       "dependeDe": [],
-      "estado": "pendente"
+      "estado": "arquivada",
+      "commit": "8384f39"
     },
     {
       "ordem": 2,
@@ -457,12 +458,16 @@
   "planejar": {
     "situacao": "concluida",
     "data": "2026-12-17",
-    "rodada": 1,
-    "juntadas": [],
+    "rodada": 2,
+    "juntadas": [
+      "001-project-foundation"
+    ],
     "devolvidas": [],
     "bloqueadas": [],
     "grupo": {
-      "1": "001-project-foundation"
+      "1": "035-auth-and-access",
+      "2": "002-main-configurations",
+      "3": "003-main-emergencytypes"
     }
   }
 }

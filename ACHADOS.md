@@ -8,7 +8,7 @@ código original pelo MCP da RNC (`getSourceFile`, `getModuleRules`, `getModuleS
 - **Regra em vigor (D-01):** erro do pacote contra o legado é corrigido e registrado, nunca motivo
   para parar a change. A etapa Preparar de cada change aplica os achados `A-NN` que citam a change
   antes de implementar.
-- **Decisões gerais:** D-01 a D-32, todas na opção A; uma linha por decisão em
+- **Decisões gerais:** D-01 a D-32, todas na opção A (das changes juntadas: D-001-01 a D-001-03); uma linha por decisão em
   `openspec/config.yaml` › "Decisões do pipeline".
 - **Loop:** reordenado pela dependência real em `AGENTS.md` e `orquestracao/estado.json` (D-02).
 - **Planejar (rodada 1, 2026-12-17):** nenhuma change juntada, devolvida ou bloqueada ainda, então
@@ -18,6 +18,12 @@ código original pelo MCP da RNC (`getSourceFile`, `getModuleRules`, `getModuleS
   padrão 50) e foi completada; nenhuma decisão cria duas variáveis para o mesmo valor
   (`AUTH_SECRET` é a mesma chave em 035 e 036, de propósito). Grupo 1 em
   `orquestracao/grupo.json`: só `001-project-foundation`, que roda sozinha.
+- **Planejar (rodada 2, 2026-12-17):** juntada e arquivada a `001-project-foundation` (`8384f39`);
+  nenhuma devolvida nem bloqueada. Copiados os achados A-001-01 a A-001-14 e as decisões D-001-01 a
+  D-001-03 para "Changes juntadas" (abaixo) e as três linhas para o `config.yaml`. Grupo 2 em
+  `orquestracao/grupo.json`: `035-auth-and-access` (destrava 13 changes), `002-main-configurations`
+  (abre a cadeia dos mapas) e `003-main-emergencytypes` (com a 035, libera a 017); tabelas e telas
+  distintas.
 - **Changes novas** (o que o legado tem e o pacote não cobria): 035-auth-and-access,
   036-company-context, 037-companies-company-maps, 038-notifications2-notifications,
   039-maps-import, 040-emergencies-reports, 041-emergencies-public-report, 042-dashboard,
@@ -36,6 +42,7 @@ Alto impacto com confiança menor primeiro.
 | D-09 | Imagens: tabela pai comum MultiImage, como no legado | A: manter `emergencies_multiimage` como pai comum; Emergency e Activity têm PK = FK 1:1 para ele; a 032 cria multiimage, image e o serviço de upload/redimensionamento/miniatura e vem antes de 015 e 033 | alto | média | pendente |
 | D-10 | API do app móvel reproduzida nos caminhos do legado | A: reproduzir os endpoints do legado nos mesmos caminhos, com JWT; cada endpoint entra na change da entidade dona; contas em 044 e emergências em 045. Fora de escopo: dispositivos v1 GCM/APNS, endpoints de teste FCM, `/auth/register/` estático, documentação OpenAPI | alto | média | pendente |
 | D-18 | Histórico de alterações com o tipo certo e só leitura | A: gravar `client`, `project`, `activity` ou `task`; 016 é lista só leitura + serviço único de gravação | alto | média | pendente |
+| D-001-01 | Edição manda só o que mudou, por PATCH | A: `PATCH /:id` com só os campos alterados; o formulário base envia o diff | alto | média | pendente |
 | D-01 | Erro do pacote contra o legado não para a change: é corrigido e registrado | A: Conferir registra o achado com a correção; a etapa Preparar da change aplica a correção nos artefatos (proposal, design, spec, tasks) antes de implementar e segue | alto | alta | pendente |
 | D-02 | Loop na ordem da dependência real, com changes novas 035 a 045 | A: manter o número das pastas e reordenar só a lista do Loop; o que falta entra como changes novas 035-045; 034-deployment segue a última | alto | alta | pendente |
 | D-03 | Ciclo empresa ↔ mapas: empresa antes, ligação aos mapas numa change nova | A: 017 cria a empresa sem `zone` e sem `extra_*`; os mapas (007-010) vêm depois com `owner_id`; a change nova 037 acrescenta `zone_id` (SET_NULL), as M2M `extra_zones/points/lines` e o grupo "Mapa y Zonas" do formulário | alto | alta | pendente |
@@ -52,6 +59,7 @@ Alto impacto com confiança menor primeiro.
 | D-24 | Registro de dispositivo exige login; desvincular não | A: registro exige JWT; desvincular aceita só o token do dispositivo | médio | média | pendente |
 | D-25 | API de contatos lista todos, como o legado | A: listar todos, com `// TODO(review)` do filtro por empresa | médio | média | pendente |
 | D-28 | Importação SHP/KMZ em Node | A: `shapefile` para .shp/.dbf (.prj opcional) e `jszip` + `@tmcw/togeojson` para .kmz | médio | média | pendente |
+| D-001-03 | Ferramentas de teste: Vitest e Playwright | A: Vitest (unidade e API com sqlite descartável) + Playwright (smoke e e2e) | médio | média | pendente |
 | D-30 | Empresa ativa guardada em cookie assinado | A: cookie assinado com o id da empresa, apagado no logout; `set_company` só aceita empresa do próprio usuário (403 nas outras, `// TODO(review)`) | médio | média | pendente |
 | D-31 | Sessão web e refresh tokens em tabelas próprias | A: tabela `auth_session` para a sessão web e `auth_refresh_token` com `blacklistedAt`; script `scripts/create-superuser.ts` para o primeiro acesso | médio | média | pendente |
 | D-08 | Locale: mantém es-MX e "COL"; fuso America/Bogota | A: manter es-MX e "COL" (diretiva do autor) e exibir datas no fuso America/Bogota | médio | alta | pendente |
@@ -60,6 +68,7 @@ Alto impacto com confiança menor primeiro.
 | D-27 | Permissões finas do Django fora de escopo | A: acesso por grupo + `is_staff`/`is_superuser`; sem `user_permissions` | médio | alta | pendente |
 | D-32 | PWA do formulário público reproduzida com nome configurável | A: manifesto + service worker no escopo `/public/`, nome vindo de variável de ambiente (padrão "Parex Fauna") | baixo | baixa | pendente |
 | D-20 | Notificação de atividade com descrição vazia | A: usar "" quando a descrição for nula e notificar | baixo | média | pendente |
+| D-001-02 | Tamanho de página das listas: 100, como o admin do legado | A: `size` padrão 100, máximo 100 | baixo | média | pendente |
 | D-29 | Excel com `exceljs` e PDF com `@react-pdf/renderer` | A: `exceljs` para o Excel e `@react-pdf/renderer` para o PDF; URL pública do Excel montada com `APP_BASE_URL` | baixo | média | pendente |
 | D-22 | Categorias iniciais como seed de desenvolvimento | A: seed opcional `prisma db seed` com a fixture | baixo | alta | pendente |
 | D-26 | Itens de menu PECS em lista indentada, sem arrastar | A: lista indentada com escolha do pai no formulário | baixo | alta | pendente |
@@ -725,6 +734,160 @@ Alto impacto com confiança menor primeiro.
 
 **Revisão do João:** pendente
 
+# Changes juntadas
+
+## 001-project-foundation
+
+- Juntada em `8384f39` (merge `--no-ff`) e arquivada em 2026-12-17; resultado em
+  `orquestracao/juntar.md`. Achados do Conferir aplicados: A-01, A-02, A-03, A-06, A-07, A-08,
+  A-09, A-10, A-11, A-12 (detalhe em `orquestracao/001/decisoes.md`).
+
+### Achados da 001
+
+#### A-001-01 — O design da 001 repetia o modelo de dados inteiro, com os erros já corrigidos nas changes donas
+- Tipo: modelo · Impacto: médio
+- Evidência: `design.md` original, "Modelo de datos completo abajo; cada change de entidad repite solo su tabla" (32 entidades + 16 "de referência"); A-05, A-09, A-10, A-11 corrigem essas tabelas nas changes donas, não aqui.
+- Pacote: modelo completo na fundação, sem task que o use.
+- Legado: cada tabela pertence a um app Django; a 001 não tem modelo.
+- Correção: `design.md` da 001 sem modelo de dados; cada change é a única fonte da sua tabela. Prisma da 001 sem `model`.
+
+#### A-001-02 — Faltava o mapa de componentes genéricos que todas as changes citam
+- Tipo: tela · Impacto: médio
+- Evidência: 017 `design.md:5-6` ("nombres genéricos mapeados a shadcn/ui en el diseño de la fundación"); contagem da coluna Componente em todas as changes (evidência § 8).
+- Correção: tabela "Mapa de componentes" no `design.md` (input, textarea, select, lookup, multiselect, toggle/switch, date, date-time, file, read-only).
+
+#### A-001-03 — Máscaras e serviços de endereço brasileiros não se aplicam
+- Tipo: tela · Impacto: baixo
+- Evidência: coluna Máscara de todas as changes (só `DD/MM/YYYY HH:mm` e limites de tamanho); dados colombianos (DANE, NIT) em `settings/common.py` e modelos.
+- Pacote: `proposal.md` citava "máscaras de entrada y servicios de dirección según design.md § Máscaras de campo y servicios", seção que não existia; `AGENTS.md` cita ViaCEP/IBGE de forma genérica.
+- Correção: `locale-and-formats` cobre só data, data-hora, número e moeda; sem ViaCEP/IBGE nem máscara de documento.
+
+#### A-001-04 — Forma do erro de validação: a do DRF do legado
+- Tipo: regra · Impacto: baixo
+- Evidência: `settings/common.py` `EXCEPTION_HANDLER = main.exceptions.custom_exception_handler`; `main/exceptions.py` só muda o caso de token inválido (452) e mantém o handler padrão do DRF: `400 {"<campo>": ["<mensagem>"]}`.
+- Pacote: "400 con mensaje por campo", sem forma.
+- Correção: `{"<campo>": ["<mensagem>"]}` e `non_field_errors`, a mesma forma que a API do app móvel (D-10) precisa reproduzir.
+
+#### A-001-05 — "CORS solo para el origen del frontend" não protege a escrita
+- Tipo: regra · Impacto: médio
+- Evidência: D-23 (um processo só, mesma origem); armadilha da build: CORS não barra escrita.
+- Pacote: task 2.3 pedia CORS.
+- Correção: guarda de escrita por `Origin` igual a `APP_BASE_URL` e tipo de conteúdo `application/json` (ou multipart declarado); sem CORS.
+
+#### A-001-06 — Datas só-data apareciam um dia antes
+- Tipo: regra · Impacto: médio
+- Evidência: `USE_TZ = True`, `TIME_ZONE = 'America/Bogota'`; armadilha da build (meia-noite UTC aparece um dia antes em São Paulo/Bogotá).
+- Correção: `formatDate` formata em UTC; `formatDateTime` em America/Bogota; cenários dos dois casos na spec.
+
+#### A-001-07 — Marca e título sem empresa
+- Tipo: tela · Impacto: baixo
+- Evidência: `main/templates/base.html` (`<title>` = alias da empresa ou "Chilasi"); `sidebar.html` (logo "CHILASI" sem empresa).
+- Correção: marca padrão "Chilasi" na 001; a 036 troca pela da empresa ativa.
+
+#### A-001-08 — Contêiner da fundação alinhado à D-23
+- Tipo: dependência · Impacto: baixo
+- Evidência: D-23; `docker-compose.yml` do legado (app, celery, rabbitmq, postgis, redis).
+- Pacote: task 1.1 exigia `docker compose up --build` sem dizer quais serviços.
+- Correção: um serviço `app` + volume `fauna-data` para o sqlite; o resto na 034.
+
+#### A-001-09 — Dashboard do legado fica em `/`
+- Tipo: tela · Impacto: baixo
+- Evidência: `main/urls.py` (`path('', dashboard)`, `geo-viewer/`); 042 e 043 usam essas rotas.
+- Correção: a 001 entrega `/` como "Inicio" provisório que a 042 substitui; hrefs previstos no registro de navegação: `/`, `/geo-viewer/`, `/emergencies/`.
+
+#### A-001-10 — `form` saiu do registro do shadcn; o substituto é `field`
+- Tipo: dependência · Impacto: baixo · Etapa: Implementar, 2026-12-17
+- Evidência: `npx shadcn@latest add form` (shadcn 4.24.1, estilo `base-nova`) termina sem criar arquivo; `npx shadcn@latest docs form` → "No documentation links available for form"; `shadcn view field` existe e é o componente de formulário atual.
+- Pacote: task 1.2 lista `form`.
+- Correção: `components/ui/field.tsx` (`Field`, `FieldLabel`, `FieldError`…) no lugar de `form`; o formulário base (`components/form/entity-form.tsx`) controla valores, erros e envio sem `react-hook-form`.
+
+#### A-001-11 — Versão estável do Prisma é a 7.10.1, com config e adaptador de driver
+- Tipo: dependência · Impacto: baixo · Etapa: Implementar, 2026-12-17
+- Evidência: `npm view prisma dist-tags` → `latest: 8.0.0-rc.45` (pré-lançamento), `prev: 7.10.1` (última estável); `prisma init` da 7.10.1 gera `prisma.config.ts` e o gerador `prisma-client`; a referência de sqlite da 7 exige `@prisma/adapter-better-sqlite3`.
+- Pacote: design já previa "si la versión estable exige adaptador de driver o `prisma.config.ts`, se usa lo que su documentación indique".
+- Correção: `prisma@7.10.1`, `@prisma/client@7.10.1`, `@prisma/adapter-better-sqlite3@7.10.1`; `prisma.config.ts` lê `DATABASE_URL`; cliente gerado em `generated/prisma` (fora do git, gerado no `postinstall` e no build). `DATABASE_URL` não muda.
+
+#### A-001-12 — Fontes do sistema em vez de fontes baixadas no build
+- Tipo: dependência · Impacto: baixo · Etapa: Implementar, 2026-12-17
+- Evidência: o scaffold do Next 16.5.3 usa `next/font/google` (Geist), que baixa as fontes da internet no `next build` e no build da imagem Docker.
+- Pacote: design cita "fuentes" no `app/layout.tsx` sem dizer quais; o legado não define fonte própria além do tema.
+- Correção: `--font-sans`/`--font-mono` com a pilha de fontes do sistema em `app/globals.css`; o build não depende de rede para fontes.
+
+#### A-001-13 — O arranque encadeado deixava o porto fechado com a base inacessível
+- Tipo: regra · Impacto: médio · Etapa: Implementar (tentativa 2, revisão 1 item 1), 2026-12-17
+- Evidência: `revisao.md` item 1; `npm run start` com `DATABASE_URL=file:/dev/null/fauna-review.db` saía com código 1 (reproduzido por `tests/e2e/startup.spec.ts` antes da correção); spec app-shell "Base de datos inaccesible" exige `503` por HTTP.
+- Correção: `scripts/start.mjs` (npm run start e contêiner) valida o ambiente, aplica `prisma migrate deploy` e serve sempre; se a migração falha, define `DB_UNAVAILABLE=1` e `proxy.ts` responde `503 {"detail": "Servicio no disponible."}` em toda rota exceto `/api/health`, que responde `503 {"status":"error"}`. Variável ausente continua parando o arranque com o nome dela.
+
+#### A-001-14 — A saúde dizia "ok" com a migração falha e o seletor guardava o nome anterior
+- Tipo: regra · Impacto: médio · Etapa: Implementar (tentativa 3, revisão 2 itens 1 e 2), 2026-12-17
+- Evidência: `revisao.md` (revisão 2) itens 1 e 2. Reproduzido: SQLite descartável com uma migração falha registrada em `_prisma_migrations` → `prisma migrate deploy` sai com 1 (P3009), mas `/api/health` respondia `200 {"status":"ok"}` porque só fazia `SELECT 1`. `Lookup` com `value=1, selectedLabel="Colombia"` re-renderizado com `value=2, selectedLabel="Ecuador"` seguia mostrando "Colombia".
+- Correção: `/api/health` responde `503 {"status":"error"}` sempre que `DB_UNAVAILABLE=1` (qualquer falha de migração), antes do `SELECT 1`; completa A-001-13. `Lookup` guarda o rótulo escolhido junto do id escolhido e só o usa enquanto `value` for esse id; fora disso vale `selectedLabel` ou o nome buscado do valor atual.
+
+### Decisões da 001
+
+#### D-001-01 — Edição manda só o que mudou, por PATCH
+
+- Change: 001-project-foundation · Achados: — · Data: 2026-12-17
+- Impacto: alto · Confiança: média
+- Depende de: nenhuma · Commit: 8384f39
+
+**Cenário:** A administradora Ana abre a empresa "Parex" para trocar o telefone. Ao mesmo tempo, Bruno muda o logo da mesma empresa e salva. Ana salva depois. Se o formulário dela mandar o objeto inteiro, o logo antigo volta e o trabalho do Bruno some.
+
+**Evidência:** pacote 001 (`PUT /:id`); Django admin do legado manda o formulário inteiro; DRF do legado aceita `PATCH` (UpdateModelMixin `partial_update`); armadilha da build: "formulário de edição que manda o objeto inteiro desfaz a gravação de outra pessoa".
+
+**Opções**
+- [x] **A (recomendo):** `PATCH /:id` com só os campos alterados; o formulário compara com os valores carregados ← **escolhida**
+- [ ] **B:** `PUT /:id` com o objeto inteiro, como o pacote e o Django admin
+- [ ] **C:** `PUT /:id` aceitando corpo parcial
+
+**Por que A:** é o único caminho que não apaga a gravação concorrente e usa o verbo HTTP certo para atualização parcial. O custo é diferir do Django admin (que regrava tudo) e exigir que cada formulário calcule o diff, feito uma vez no formulário base da 001.
+
+**Se trocar depois:** trocar o método no `withApi` e no formulário base; as rotas de cada change mudam de `PATCH` para `PUT`.
+
+**Revisão do João:** pendente
+
+#### D-001-02 — Tamanho de página das listas: 100, como o admin do legado
+
+- Change: 001-project-foundation · Achados: — · Data: 2026-12-17
+- Impacto: baixo · Confiança: média
+- Depende de: nenhuma · Commit: 8384f39
+
+**Cenário:** O administrador abre a lista de municípios (cerca de 1.100 linhas). No legado, o Django admin mostra 100 por página. O pacote pede paginação sem dizer o tamanho.
+
+**Evidência:** `main/admin.py` sem `list_per_page` (vale o padrão do Django admin, 100); `REST_FRAMEWORK` sem paginação padrão.
+
+**Opções**
+- [x] **A (recomendo):** `size` padrão 100, máximo 100 ← **escolhida**
+- [ ] **B:** `size` padrão 20, máximo 100
+- [ ] **C:** sem paginação, como a API DRF do legado
+
+**Por que A:** reproduz o que o administrador via no legado e limita a carga. O custo são listas longas no celular, resolvidas pela rolagem interna da tabela.
+
+**Se trocar depois:** só a constante em `lib/api/pagination.ts` e os testes de paginação.
+
+**Revisão do João:** pendente
+
+#### D-001-03 — Ferramentas de teste: Vitest e Playwright
+
+- Change: 001-project-foundation · Achados: — · Data: 2026-12-17
+- Impacto: médio · Confiança: média
+- Depende de: nenhuma · Commit: 8384f39
+
+**Cenário:** Toda change precisa de um teste por cenário, inclusive "a página abre a 390 px". Sem um executor definido na fundação, cada change escolheria o seu.
+
+**Evidência:** nenhum documento do pacote nem diretiva do autor define executor de testes; o legado usa testes Django, sem equivalente em Node.
+
+**Opções**
+- [x] **A (recomendo):** Vitest (unidade e API com sqlite descartável) + Playwright (smoke e e2e) ← **escolhida**
+- [ ] **B:** Jest + Playwright
+- [ ] **C:** só Vitest, sem e2e de navegador
+
+**Por que A:** Vitest roda TypeScript e ESM sem configuração extra e Playwright cobre os prints a 1366 px e 390 px que o Verificador exige. O custo é um navegador headless no ambiente de testes (não no contêiner de produção).
+
+**Se trocar depois:** reescrever a configuração de testes e os helpers; os testes em si mudam pouco.
+
+**Revisão do João:** pendente
+
 # Achados
 
 ## Índice dos achados
@@ -816,6 +979,20 @@ Alto impacto com confiança menor primeiro.
 | A-83 | 045 (nova) | API móvel de emergências e upload sem change | alto | D-10, D-15 |
 | A-84 | fora de escopo | Dispositivos v1, endpoints de teste, /auth/register/, OpenAPI | baixo | D-10 |
 | A-85 | 033, 035, 024 | Rotas do legado sem destino: /emergencies/json/, /accounts/, /tinymce/ | baixo | nenhuma |
+| A-001-01 | 001 | Design da 001 repetia o modelo de dados inteiro | médio | nenhuma |
+| A-001-02 | 001 | Faltava o mapa de componentes genéricos | médio | nenhuma |
+| A-001-03 | 001 | Máscaras e serviços de endereço brasileiros não se aplicam | baixo | nenhuma |
+| A-001-04 | 001 | Forma do erro de validação: a do DRF do legado | baixo | nenhuma |
+| A-001-05 | 001 | CORS não protege a escrita; guarda por Origin e tipo de conteúdo | médio | nenhuma |
+| A-001-06 | 001 | Datas só-data apareciam um dia antes | médio | nenhuma |
+| A-001-07 | 001 | Marca e título sem empresa | baixo | nenhuma |
+| A-001-08 | 001 | Contêiner da fundação alinhado à D-23 | baixo | nenhuma |
+| A-001-09 | 001 | Dashboard do legado fica em / | baixo | nenhuma |
+| A-001-10 | 001 | `form` saiu do shadcn; substituto `field` | baixo | nenhuma |
+| A-001-11 | 001 | Prisma estável 7.10.1 com config e adaptador | baixo | nenhuma |
+| A-001-12 | 001 | Fontes do sistema em vez de baixadas no build | baixo | nenhuma |
+| A-001-13 | 001 | Arranque deixava o porto fechado com a base inacessível | médio | nenhuma |
+| A-001-14 | 001 | Saúde dizia ok com migração falha; seletor guardava nome anterior | médio | nenhuma |
 
 ---
 
