@@ -1,8 +1,47 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { test as base, expect, type APIRequestContext, type Page } from "@playwright/test";
+import { E2E_DB_FILE } from "../../playwright.config";
+import { SESSION_COOKIE } from "../helpers/staff-session";
 
 // 003-main-emergencytypes — pantallas y rutas públicas contra la app construida.
+// Revisión 1, ítem 1: las pantallas y la API de administración se usan con una sesión real de
+// personal (`page` y `request`) cuando la 035 ya creó sus tablas; las rutas públicas se prueban con
+// `anon`, sin ninguna cookie.
+const test = base.extend<{ anon: APIRequestContext }, { staffCookie: string | null }>({
+  staffCookie: [
+    async ({}, provide) => {
+      const output = execFileSync(
+        path.resolve("node_modules/.bin/tsx"),
+        ["tests/helpers/create-session-cli.ts", `file:./${E2E_DB_FILE}`, "staff"],
+        { encoding: "utf8" },
+      );
+      await provide(output.trim() || null);
+    },
+    { scope: "worker" },
+  ],
+  request: async ({ playwright, baseURL, staffCookie }, provide) => {
+    const context = await playwright.request.newContext({
+      baseURL,
+      extraHTTPHeaders: staffCookie ? { Cookie: staffCookie } : {},
+    });
+    await provide(context);
+    await context.dispose();
+  },
+  anon: async ({ playwright, baseURL }, provide) => {
+    const context = await playwright.request.newContext({ baseURL });
+    await provide(context);
+    await context.dispose();
+  },
+  page: async ({ page, baseURL, staffCookie }, provide) => {
+    if (staffCookie && baseURL) {
+      const value = staffCookie.slice(SESSION_COOKIE.length + 1);
+      await page.context().addCookies([{ name: SESSION_COOKIE, value, url: baseURL }]);
+    }
+    await provide(page);
+  },
+});
 const API = "/api/main_emergencytypes";
 const PNG = readFileSync(path.resolve("public/static/images/markers/red.png"));
 const PNG_BLUE = readFileSync(path.resolve("public/static/images/markers/blue.png"));
@@ -132,8 +171,39 @@ test.describe("Requirement: Edición en la lista", () => {
   });
 });
 
+test.describe("Revisión 1, ítem 2 — edición en la lista durante el guardado", () => {
+  test("no se pierde lo tecleado mientras se guarda", async ({ page, request }, testInfo) => {
+    desktopOnly(testInfo.project.name);
+    await reset(request);
+    const fauna = await seed(request, "Fauna atropellada");
+    const derrame = await seed(request, "Derrame de crudo");
+    await page.goto("/main_emergencytypes");
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(`**${API}/${fauna.id}`, async (route) => {
+      if (route.request().method() === "PATCH") await held;
+      await route.continue();
+    });
+    await page.getByRole("textbox", { name: "Area de Incidencia 1 de Fauna atropellada" }).fill("50");
+    await page.getByRole("button", { name: "Guardar" }).click();
+    await expect(page.getByRole("button", { name: "Guardando…" })).toBeVisible();
+    // Durante el envío las celdas no aceptan cambios nuevos (no se pueden perder al terminar).
+    const other = page.getByRole("textbox", { name: "Area de Incidencia 2 de Derrame de crudo" });
+    await expect(other).toBeDisabled();
+    await expect(page.getByRole("textbox", { name: "Nombre de Fauna atropellada" })).toBeDisabled();
+    release();
+    await expect(page.getByText("Cambios guardados.")).toBeVisible();
+    await expect(other).toBeEnabled();
+    await other.fill("7");
+    await page.getByRole("button", { name: "Guardar" }).click();
+    await expect(page.getByText("Cambios guardados.")).toHaveCount(1);
+    await expect.poll(async () => (await getType(request, derrame.id)) as Dto & { area2: number }).toMatchObject({ area2: 7 });
+    expect((await getType(request, fauna.id)).area1).toBe(50);
+  });
+});
+
 test.describe("Requirement: Alta de tipo de emergencia", () => {
-  test("Scenario: Guardar un tipo válido", async ({ page, request }, testInfo) => {
+  test("Scenario: Guardar un tipo válido", async ({ page, request, anon }, testInfo) => {
     desktopOnly(testInfo.project.name);
     await reset(request);
     await page.goto("/main_emergencytypes/new");
@@ -162,7 +232,7 @@ test.describe("Requirement: Alta de tipo de emergencia", () => {
     const created = list.items[0] as Dto;
     expect(created.icon).toBe(`emergencies/${created.id}/derrame.png`);
     expect(created.market).toBe(`emergencies/${created.id}/pin.png`);
-    const served = await request.get(`/media/${created.icon}`);
+    const served = await anon.get(`/media/${created.icon}`);
     expect(served.status()).toBe(200);
     expect(served.headers()["content-type"]).toBe("image/png");
   });
@@ -217,7 +287,7 @@ test.describe("Requirement: Edición de tipo de emergencia", () => {
     expect((after as Dto & { area2: number }).area2).toBe(4);
   });
 
-  test("Scenario: Reemplazar el icono", async ({ page, request }, testInfo) => {
+  test("Scenario: Reemplazar el icono", async ({ page, request, anon }, testInfo) => {
     desktopOnly(testInfo.project.name);
     await reset(request);
     const derrame = await seed(request, "Derrame de crudo");
@@ -228,7 +298,7 @@ test.describe("Requirement: Edición de tipo de emergencia", () => {
     const after = await getType(request, derrame.id);
     expect(after.icon).toBe(`emergencies/${derrame.id}/nuevo.png`);
     expect(after.market).toBe(derrame.market);
-    expect((await request.get(`/media/${derrame.icon}`)).status()).toBe(200); // el anterior sigue en disco
+    expect((await anon.get(`/media/${derrame.icon}`)).status()).toBe(200); // el anterior sigue en disco
     await expect(page.getByTestId("icon-current")).toHaveAttribute("src", `/media/${after.icon}`);
   });
 });
@@ -278,20 +348,20 @@ test.describe("Requirement: Eliminación de tipo de emergencia", () => {
 });
 
 test.describe("Requirement: URLs de marcador y API pública (HTTP)", () => {
-  test("Scenario: Marcador por defecto", async ({ request }, testInfo) => {
+  test("Scenario: Marcador por defecto", async ({ anon }, testInfo) => {
     desktopOnly(testInfo.project.name);
-    const response = await request.get("/static/images/markers/orange.png");
+    const response = await anon.get("/static/images/markers/orange.png");
     expect(response.status()).toBe(200);
     expect(response.headers()["content-type"]).toBe("image/png");
   });
 
-  test("Scenario: Lista pública", async ({ request }, testInfo) => {
+  test("Scenario: Lista pública", async ({ request, anon }, testInfo) => {
     desktopOnly(testInfo.project.name);
     await reset(request);
     const created = await seed(request, "Derrame de crudo");
     const base = new URL(testInfo.project.use.baseURL ?? "http://localhost:3100").origin;
     for (const url of ["/api/main/emergencies/", "/api/main/emergencies"]) {
-      const response = await request.get(url);
+      const response = await anon.get(url);
       expect(response.status()).toBe(200);
       expect(await response.json()).toEqual([
         {
@@ -306,27 +376,36 @@ test.describe("Requirement: URLs de marcador y API pública (HTTP)", () => {
       ]);
     }
     for (const url of [`/api/main/emergencies/${created.id}/`, `/api/main/emergencies/${created.id}`]) {
-      expect((await request.get(url)).status()).toBe(200);
+      expect((await anon.get(url)).status()).toBe(200);
     }
   });
 
-  test("Scenario: Detalle inexistente", async ({ request }, testInfo) => {
+  test("Scenario: Detalle inexistente", async ({ anon }, testInfo) => {
     desktopOnly(testInfo.project.name);
-    const response = await request.get("/api/main/emergencies/999999/");
+    const response = await anon.get("/api/main/emergencies/999999/");
     expect(response.status()).toBe(404);
     expect(await response.json()).toEqual({ detail: "No encontrado." });
   });
 
-  test("Scenario: Escritura en la API pública", async ({ request }, testInfo) => {
+  test("Scenario: Escritura en la API pública", async ({ anon }, testInfo) => {
     desktopOnly(testInfo.project.name);
-    const response = await request.post("/api/main/emergencies/", { data: {} });
+    const response = await anon.post("/api/main/emergencies/", { data: {} });
     expect(response.status()).toBe(405);
   });
 
-  test("Scenario: Ruta fuera de la carpeta", async ({ request }, testInfo) => {
+  test("Scenario: Ruta fuera de la carpeta", async ({ anon }, testInfo) => {
     desktopOnly(testInfo.project.name);
-    const response = await request.get("/media/..%2F..%2F.env");
+    const response = await anon.get("/media/..%2F..%2F.env");
     expect(response.status()).toBe(404);
     expect(await response.json()).toEqual({ detail: "No encontrado." });
+  });
+});
+
+test.describe("Revisión 1, ítem 1 — API de administración sin sesión (con la 035)", () => {
+  test("la API de pantalla responde 401 sin sesión y la pública sigue abierta", async ({ anon, staffCookie }, testInfo) => {
+    desktopOnly(testInfo.project.name);
+    test.skip(staffCookie === null, "la 035 todavía no creó users_user/auth_session");
+    expect((await anon.get(API)).status()).toBe(401);
+    expect((await anon.get("/api/main/emergencies/")).status()).toBe(200);
   });
 });

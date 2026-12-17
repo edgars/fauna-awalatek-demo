@@ -1,5 +1,39 @@
 # Relatório — Implementar — 003-main-emergencytypes
 
+## Tentativa 2 — correção da revisão 1 (2026-12-17)
+
+Base: `orquestracao/003/revisao.md` (resultado "corrigir", 3 achados). `lib/auth/guards.ts` ainda não
+existe na branch (a 035 está em Preparar), então a guarda continua pendente por D-003-05. Nenhuma decisão
+nova; nenhum spec alterado.
+
+| Item da revisão | Teste (falhou antes, passa agora) | Correção |
+|---|---|---|
+| 1. P1 — acesso só testava GET da lista e POST, com a guarda simulada; e2e sem sessão de pessoal | `tests/api/emergency-types-access.test.ts` reescrito: "Scenario: Usuario sin rol de personal" (403 nos 5 handlers, base intacta), "Scenario: Sin sesión" (401 nos 5, base intacta) e "personal y superusuario acceden a los cinco handlers", todos com a **guarda real** e **sessões reais** (`tests/helpers/staff-session.ts`: usuário em `users_user`, linha em `auth_session` com SHA-256 do token, cookie `fauna_session`, conforme design/tasks da 035). Ficam pulados enquanto `lib/auth/guards.ts` não existe. **Prova numa cópia descartável com a 035 simulada** (modelos `UsersUser`/`AuthSession` do design e `requireApiStaff` pelo contrato, nada commitado): com o ponto de guarda vazio, os 2 cenários falharam (`GET lista: expected 200 to be 403` / `to be 401`); ligado, `tests/api` inteiro passou (42); tirando a guarda só do `DELETE`, falharam apontando `DELETE: expected 204 to be 403/401`. O e2e da change também passou na cópia (18 ok, incluindo o 401 sem sessão) | Os 5 handlers chamam `requireEmergencyTypesStaff(request)` (`lib/emergency-types-access.ts`, `// D-06`) antes de qualquer leitura; o `TODO(035)` fica num só lugar (`await requireApiStaff(request)` e `/media/` em `PUBLIC_PATHS`). Testes de API mandam a sessão de pessoal por padrão quando as tabelas da 035 existem. E2E: `page` e `request` levam a sessão de pessoal (criada por `tests/helpers/create-session-cli.ts` no banco do e2e); rotas públicas (`/api/main/emergencies`, `/media`, `/static`) usam o contexto `anon`, sem cookie; teste novo de 401 sem sessão na API de tela, que roda quando a 035 existir |
+| 2. P2 — "Guardar" da lista podia descartar o que se digitava durante o envio | e2e "no se pierde lo tecleado mientras se guarda" (segura o `PATCH` com `page.route`). Antes: `expect(locator).toBeDisabled() failed — Received: enabled` | `components/emergency-types/emergency-types-list.tsx`: células `disabled` enquanto salva; ao terminar, só os rascunhos das linhas enviadas e salvas são descartados |
+| 3. P2 — falha depois de criar o arquivo deixava carga parcial | `tests/api/emergency-types-cleanup.test.ts`: (a) `storeUpload` com conteúdo que faz `writeFile` falhar depois do `open(..., "wx")`; (b) alta em que o segundo arquivo falha. Antes: os dois com `expected [ Array(1) ] to deeply equal []` (arquivo parcial no disco). Agora: nenhum arquivo, fila revertida, 500 | `lib/media.ts#storeUpload`: se a escrita ou o fechamento falham, remove o arquivo que criou antes de propagar o erro; o serviço já removia os anteriores e revertia a transação |
+
+### Executado na tentativa 2
+
+| Comando | Resultado |
+|---|---|
+| `npm test` | 15 arquivos, 92 passaram, 3 pulados (acesso da API, até a 035) |
+| `npm run test:e2e` (com `npm run build` de produção) | 27 passaram, 23 pulados (por tamanho de tela e o teste de 401 até a 035) |
+| `npx playwright test tests/e2e/emergency-types.spec.ts --project desktop-1366 -g "ítem 2"` antes da correção | 1 falhou (`Received: enabled`): prova do item 2 |
+| Cópia descartável com a 035 simulada | descrito no item 1 |
+| `npm run typecheck` · `npm run lint` · `git diff --check` | sem erros |
+| `openspec validate 003-main-emergencytypes --strict` | válida |
+
+### Não executado / observações da tentativa 2
+
+- A guarda real não está ligada: depende da 035 (D-003-05). Ao juntar, trocar o corpo de
+  `requireEmergencyTypesStaff` por `await requireApiStaff(request)` e acrescentar `/media/` a `PUBLIC_PATHS`.
+- Os helpers de sessão seguem o contrato escrito da 035 (nomes `UsersUser`/`AuthSession`, colunas e cookie
+  `fauna_session`). Se a implementação da 035 mudar algum desses nomes, os testes falham de forma explícita
+  e o ajuste fica em `tests/helpers/staff-session.ts`.
+- A simulação da 035 provou o mecanismo, não a 035 real.
+
+---
+
 ## Tentativa 1 — implementação inicial (2026-12-17)
 
 Branch `change/003`, base `8d0012a` (Preparar). Merge de `origin/build/volund` no início: já estava em dia

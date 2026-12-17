@@ -131,18 +131,27 @@ export async function storeUpload(upload: CheckedUpload, dir: string): Promise<s
   for (let attempt = 0; attempt < 20; attempt += 1) {
     const candidate = attempt === 0 ? name : `${stem}_${randomSuffix()}${ext}`;
     const relPath = `${dir}/${candidate}`;
+    const target = path.join(/* turbopackIgnore: true */ folder, candidate);
+    let handle;
     try {
-      const handle = await open(path.join(/* turbopackIgnore: true */ folder, candidate), "wx");
+      handle = await open(target, "wx");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EEXIST") continue;
+      throw error;
+    }
+    // El archivo ya existe en su ruta final: si la escritura o el cierre fallan, se retira aquí,
+    // porque el llamador todavía no conoce la ruta (revisión 1, ítem 3).
+    try {
       try {
         await handle.writeFile(upload.bytes);
       } finally {
         await handle.close();
       }
-      return relPath;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "EEXIST") continue;
+      await rm(/* turbopackIgnore: true */ target, { force: true });
       throw error;
     }
+    return relPath;
   }
   throw new Error("No se encontró un nombre libre para el archivo.");
 }

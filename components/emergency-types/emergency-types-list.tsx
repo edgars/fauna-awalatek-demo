@@ -141,8 +141,11 @@ export function EmergencyTypesList() {
         }
       }
     }
+    // Revisión 1, ítem 2: solo se descartan los borradores de las filas enviadas y guardadas; las
+    // celdas quedan bloqueadas durante el envío, así que no hay cambios posteriores que perder.
+    const saved = new Set(changed.map((row) => row.id).filter((id) => !(id in failed)));
     setErrors(failed);
-    setEdits((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => Number(id) in failed)));
+    setEdits((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !saved.has(Number(id)))));
     if (Object.keys(failed).length === 0) toast.success("Cambios guardados.");
     else toast.error(otherError ? "No se pudieron guardar todos los cambios." : "Revise los campos marcados.");
     await load();
@@ -164,6 +167,7 @@ export function EmergencyTypesList() {
           maxLength={area ? undefined : NAME_MAX}
           inputMode={area ? "numeric" : undefined}
           className={area ? "w-28 text-right tabular-nums" : "w-56"}
+          disabled={saving}
           value={edits[row.id]?.[field] ?? original(row, field)}
           onChange={(event) => setCell(row.id, field, event.target.value)}
         />

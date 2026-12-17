@@ -11,8 +11,8 @@ import { createEmergencyEnv, ctx, type EmergencyEnv } from "../helpers/emergency
 const PUBLIC = "http://localhost:3000/api/main/emergencies/";
 let env: EmergencyEnv;
 
-beforeEach(() => {
-  env = createEmergencyEnv();
+beforeEach(async () => {
+  env = await createEmergencyEnv();
 });
 
 afterEach(async () => {

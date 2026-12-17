@@ -1,4 +1,5 @@
 import { withApi } from "@/lib/api/handler";
+import { requireEmergencyTypesStaff } from "@/lib/emergency-types-access";
 import { paginated, parseListQuery, parseOrdering } from "@/lib/api/pagination";
 import { getDb } from "@/lib/db";
 import { toDto } from "@/lib/emergency-types";
@@ -8,7 +9,7 @@ import { createEmergencyType } from "@/lib/emergency-types-service";
 const ORDERING = ["id", "name", "area1", "area2", "area3"] as const;
 
 export const GET = withApi(async (request) => {
-  // TODO(035): requireStaff — D-06: lectura solo para isStaff/isSuperuser (401 sin sesión, 403 sin personal).
+  await requireEmergencyTypesStaff(request); // D-06
   const query = parseListQuery(request.url);
   // A-003-02: sin búsqueda en la pantalla; `q` en `name` por la convención de la API (001).
   const where = query.q ? { name: { contains: query.q } } : {};
@@ -28,7 +29,7 @@ export const GET = withApi(async (request) => {
 
 export const POST = withApi(
   async (request) => {
-    // TODO(035): requireStaff — D-06: escritura solo para isStaff/isSuperuser (401 sin sesión, 403 sin personal).
+    await requireEmergencyTypesStaff(request); // D-06
     const created = await createEmergencyType(request);
     return Response.json(toDto(created), { status: 201 });
   },

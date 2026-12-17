@@ -5,12 +5,12 @@ import * as collection from "@/app/api/main_emergencytypes/route";
 import * as member from "@/app/api/main_emergencytypes/[id]/route";
 import { getDb } from "@/lib/db";
 import { bigPng, file, HTML_BYTES, PNG_BYTES } from "../helpers/images";
-import { BASE, createEmergencyEnv, ctx, json, multipart, type EmergencyEnv } from "../helpers/emergency-types";
+import { BASE, createEmergencyEnv, ctx, del, get, json, multipart, type EmergencyEnv } from "../helpers/emergency-types";
 
 let env: EmergencyEnv;
 
-beforeEach(() => {
-  env = createEmergencyEnv();
+beforeEach(async () => {
+  env = await createEmergencyEnv();
 });
 
 afterEach(async () => {
@@ -65,7 +65,7 @@ describe("Requirement: Alta de tipo de emergencia", () => {
     expect(created.iconUrl).toBe(`/media/emergencies/${created.id}/derrame.png`);
     expect(existsSync(path.join(env.media, created.icon))).toBe(true);
     expect(existsSync(path.join(env.media, created.market))).toBe(true);
-    const list = await (await collection.GET(new Request(BASE))).json();
+    const list = await (await collection.GET(get(BASE))).json();
     expect(list.items.map((i: { name: string }) => i.name)).toEqual(["Derrame de crudo"]);
   });
 
@@ -192,12 +192,12 @@ describe("Requirement: Edición de tipo de emergencia", () => {
 describe("Requirement: Eliminación de tipo de emergencia", () => {
   it("Scenario: Eliminar con confirmación", async () => {
     const created = await create();
-    const response = await member.DELETE(new Request(`${BASE}/${created.id}`, { method: "DELETE" }), ctx({ id: String(created.id) }));
+    const response = await member.DELETE(del(`${BASE}/${created.id}`), ctx({ id: String(created.id) }));
     expect(response.status).toBe(204);
     expect(await count()).toBe(0);
     // Los archivos quedan en disco, como en el legado (A-003-04).
     expect(existsSync(path.join(env.media, created.icon))).toBe(true);
-    const again = await member.DELETE(new Request(`${BASE}/${created.id}`, { method: "DELETE" }), ctx({ id: String(created.id) }));
+    const again = await member.DELETE(del(`${BASE}/${created.id}`), ctx({ id: String(created.id) }));
     expect(again.status).toBe(404);
   });
 });
@@ -206,7 +206,7 @@ describe("Requirement: API de pantalla de tipos de emergencia", () => {
   it("Scenario: Búsqueda por nombre", async () => {
     await create({ name: "Derrame de crudo" });
     await create({ name: "Fauna atropellada" });
-    const body = await (await collection.GET(new Request(`${BASE}?q=fauna`))).json();
+    const body = await (await collection.GET(get(`${BASE}?q=fauna`))).json();
     expect(body.total).toBe(1);
     expect(body.items.map((i: { name: string }) => i.name)).toEqual(["Fauna atropellada"]);
   });
@@ -221,28 +221,32 @@ describe("Requirement: API de pantalla de tipos de emergencia", () => {
   });
 
   it("Scenario: Tipo inexistente", async () => {
-    const response = await member.GET(new Request(`${BASE}/999`), ctx({ id: "999" }));
+    const response = await member.GET(get(`${BASE}/999`), ctx({ id: "999" }));
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ detail: "No encontrado." });
-    const bad = await member.GET(new Request(`${BASE}/abc`), ctx({ id: "abc" }));
+    const bad = await member.GET(get(`${BASE}/abc`), ctx({ id: "abc" }));
     expect(bad.status).toBe(404);
   });
 
   it("lista: orden por defecto -id, ordering y paginación de 100", async () => {
     await create({ name: "Fauna atropellada", area1: "5" });
     await create({ name: "Derrame de crudo", area1: "1" });
-    const byDefault = await (await collection.GET(new Request(BASE))).json();
+    const byDefault = await (await collection.GET(get(BASE))).json();
     expect(byDefault).toMatchObject({ total: 2, page: 1, size: 100 });
     expect(byDefault.items.map((i: { name: string }) => i.name)).toEqual(["Derrame de crudo", "Fauna atropellada"]);
-    const byArea = await (await collection.GET(new Request(`${BASE}?ordering=-area1`))).json();
+    const byArea = await (await collection.GET(get(`${BASE}?ordering=-area1`))).json();
     expect(byArea.items.map((i: { area1: number }) => i.area1)).toEqual([5, 1]);
-    const byName = await (await collection.GET(new Request(`${BASE}?ordering=name`))).json();
+    const byName = await (await collection.GET(get(`${BASE}?ordering=name`))).json();
     expect(byName.items[0].name).toBe("Derrame de crudo");
   });
 
   it("guarda de escritura: formulario urlencoded → 415", async () => {
     const response = await collection.POST(
-      new Request(BASE, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "name=X" }),
+      new Request(BASE, {
+        method: "POST",
+        headers: { ...Object.fromEntries(get(BASE).headers), "Content-Type": "application/x-www-form-urlencoded" },
+        body: "name=X",
+      }),
     );
     expect(response.status).toBe(415);
   });
