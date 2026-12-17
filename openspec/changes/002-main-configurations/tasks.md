@@ -2,21 +2,27 @@
 
 ## 1. Modelo de datos
 
-- [ ] 1.1 Migración creando `main_configuration` con las columnas de `design.md` (tipos y nulidad); entidad/modelo en el ORM.
+- [ ] 1.1 Modelo `MainConfiguration` (`@@map("main_configuration")`: `id` Int autoincrement, `key` String, `value` String, sin `@unique`, D-002-02) añadido a `prisma/schema.prisma` sin tocar el resto; migración `002_main_configuration`. Verificación: `npx prisma migrate dev` aplica sin diferencias y `prisma migrate diff` entre migraciones y schema vacío.
 
-## 2. API
+## 2. Lector de claves
 
-- [ ] 2.1 `GET /api/main_configurations` paginado con búsquedapor `key`, `value`; test de paginación.
-- [ ] 2.2 `POST /api/main_configurations` validando el cuerpo (obligatorios: `key`, `value`); test rechazando un cuerpo inválido con `400`.
-- [ ] 2.3 `GET /api/main_configurations/:id`, `PUT /api/main_configurations/:id`, `DELETE /api/main_configurations/:id`; tests de cada verbo.
+- [ ] 2.1 `lib/configuration.ts` con `getConfigurationValue`, `isZoneRestrictionEnabled`, `getProximityDistanceMeters` y las constantes, según `design.md`; comentarios `// TODO(review): D-17`, `// TODO(review): D-002-02`, `// TODO(review): D-002-03` en el punto donde se aplica cada uno. Verificación: tests Vitest de los escenarios "Restricción desactivada", "Distancia por defecto" y "Clave repetida" con sqlite descartable.
 
-## 3. Pantallas
+## 3. API
 
-- [ ] 3.1 Página `/main_configurations`: tabla con las columnas de lista (`key`, `value`), búsqueda y paginación, botón *Nuevo*.
-- [ ] 3.2 Formulario `/main_configurations/new` con los campos en el orden de `design.md`; obligatorios con error inline.
-- [ ] 3.3 Formulario `/main_configurations/[id]/edit` prellenado, con guardar y eliminar (confirmación).
+- [ ] 3.1 `lib/api/admin-guard.ts#assertAdminApi(request)`: punto único de acceso de administración que en esta change no bloquea, con `// TODO(review): D-002-01 requireStaff de la 035 (401/403)`. Verificación: test "Todas las rutas pasan por el punto de acceso" (mock del módulo que rechaza con 403).
+- [ ] 3.2 `GET /api/main_configurations` (paginado, orden `id` desc, sin `q`) y `POST` con validación zod (obligatorios, `trim`, máx. 200) en `app/api/main_configurations/route.ts`, con `withApi` y `methods`. Verificación: tests "Lista paginada por la API", "Clave repetida aceptada", "Guardar sin un campo obligatorio" (parte API), "Valor demasiado largo".
+- [ ] 3.3 `GET`, `PATCH` (solo lo enviado) y `DELETE` en `app/api/main_configurations/[id]/route.ts`; `PUT` → 405. Verificación: tests "Registro inexistente", "Método no permitido" y de cada verbo con sqlite descartable.
+- [ ] 3.4 API pública `app/api/main/configurations/route.ts` y `[id]/route.ts` (solo GET, sin `assertAdminApi`, array `[{"key","value"}]` orden `id` asc; detalle `{"key","value"}`; 404 para inexistente o no numérico). Verificación: tests "Leer la lista sin login", "Detalle inexistente", "Escritura rechazada".
 
-## 4. Verificación
+## 4. Pantallas
 
-- [ ] 4.1 Un test por `#### Scenario:` de `specs/main-configurations/spec.md`, todos en verde.
-- [ ] 4.2 `openspec validate 002-main-configurations --strict` pasa; con el MCP de RNC conectado, `getRule` comprobado para cada `RK-…` de arriba.
+- [ ] 4.1 Ítem "Configuraciones" en `NAV_ITEMS` (`lib/navigation.ts`), una línea, grupo `administracion`, `requiresStaff`. Verificación: test "Ítem visible solo para personal".
+- [ ] 4.2 Página `app/(app)/(admin)/main_configurations/page.tsx`: título "Configuraciones", migas, acción "Nuevo", tabla "Clave"/"Valor" sin búsqueda, paginación, estados cargando/vacío/error. Verificación: test "Abrir la lista" (componente o e2e).
+- [ ] 4.3 `app/(app)/(admin)/main_configurations/new/page.tsx` con el formulario base de la 001 (Clave, Valor; obligatorios marcados; `maxLength` 200; error junto al campo; `sonner` al guardar). Verificación: tests "Guardar un registro válido" y "Guardar sin un campo obligatorio" (parte formulario).
+- [ ] 4.4 `app/(app)/(admin)/main_configurations/[id]/edit/page.tsx` prellenado, guardar por `PATCH` con el diff, "Eliminar" con `AlertDialog`. Verificación: tests "Modificar un registro" y "Eliminar con confirmación".
+
+## 5. Verificación
+
+- [ ] 5.1 Un test por `#### Scenario:` de `specs/main-configurations/spec.md`, con el nombre literal, todos en verde junto con la suite existente, typecheck y lint.
+- [ ] 5.2 `openspec validate 002-main-configurations --strict` pasa. La change no tiene `RK-…` (sin `getRule`).

@@ -1,0 +1,24 @@
+{
+  "change": "002-main-configurations",
+  "branch": "change/002",
+  "etapa": "preparar",
+  "situacao": "concluida",
+  "tentativas": 0,
+  "commitInicial": "682ae76",
+  "historico": [
+    {
+      "etapa": "preparar",
+      "data": "2026-12-17",
+      "situacao": "iniciada",
+      "commit": "682ae76"
+    },
+    {
+      "etapa": "preparar",
+      "data": "2026-12-17",
+      "situacao": "concluida",
+      "validacao": "openspec validate 002-main-configurations --strict: valid",
+      "decisoes": "D-002-01..D-002-03",
+      "achados": "A-002-01..A-002-06"
+    }
+  ]
+}

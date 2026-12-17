@@ -1,0 +1,115 @@
+# Achados e decisões — 002-main-configurations
+
+Etapa Preparar, 2026-12-17, branch `change/002` a partir de `build/volund` (682ae76). Evidência em
+`orquestracao/002/evidencia.md`.
+
+## Achados do Conferir aplicados
+
+| Achado | O que foi feito no pacote |
+|---|---|
+| A-07 / D-06 | Telas no grupo "Administración" (`app/(app)/(admin)/main_configurations/`), item de navegação `requiresStaff`; API de escrita para `isStaff`/`isSuperuser` (ver D-002-01). |
+| A-10 | Títulos "Configuraciones"/"Configuración"; rótulos "Clave" e "Valor" (ver A-002-01). |
+| A-13 / D-10, A-16 / D-17 | API pública `GET /api/main/configurations/` e `/<id>/` no caminho do legado; leitor das chaves `ONLY_EMERGENCIES_WITHIN_ZONE` e `PROXIMITY_DISTANCE` lendo `value`, com `// TODO(review)` do ON/OFF. |
+| D-001-01 / D-001-02 | `PUT` trocado por `PATCH` com só o que mudou; lista `{items,total,page,size}`, `size` 100. |
+
+## Achados novos
+
+### A-002-01 — Rótulos: o legado mostra "Key"/"Value" crus; mantidos "Clave"/"Valor" (A-10)
+- Evidência: `main/models.py` — `key`/`value` sem `verbose_name`; o admin mostra os rótulos padrão do Django.
+- Pacote: "Key", "Value", títulos "MainConfigurations".
+- Correção: rótulos "Clave" e "Valor" (A-10 e guia visual: nunca nome de coluna); títulos com o `verbose_name` do modelo, "Configuraciones"/"Configuración". Não é decisão: o rótulo cru é erro listado na skill e o A-10 já fixou a tradução.
+
+### A-002-02 — Tamanho máximo perdido
+- Evidência: `CharField(max_length=200)` nos dois campos.
+- Pacote: sem limite.
+- Correção: `key` e `value` até 200 caracteres, validado no formulário e na API (400 no campo).
+
+### A-002-03 — Busca inventada; ordem do admin
+- Evidência: `ConfigurationAdmin` sem `search_fields` nem `list_filter`; sem `ordering` (admin ordena por `-pk`).
+- Pacote: lista "con búsqueda".
+- Correção: lista sem busca nem filtros, ordenada por `id` decrescente, paginada (D-001-02).
+
+### A-002-04 — API pública do app ausente (A-16)
+- Evidência: `main/api.py` `ConfigurationView` (`ReadOnlyModelViewSet`, `AllowAny`, campos `key`, `value`); `main/urls.py`; sem paginação global.
+- Pacote: só a API de tela.
+- Correção: `GET /api/main/configurations/` → array `[{"key","value"}]` ordenado por `id`, sem login, sem paginação; `GET /api/main/configurations/<id>/` → `{"key","value"}` ou `404 {"detail": "No encontrado."}` (também para id não numérico); outros métodos `405`. A barra final segue o padrão do Next (redirect 308 para a rota sem barra, seguido pelo cliente em GET); uma escolha global de barra final para os POST do app fica para a 035/045 (observação para o Planejar).
+
+### A-002-05 — Leitura das chaves sem dono
+- Evidência: `maps/models.py` `is_within_zone_or_near_lines` (seção 4 da evidência).
+- Pacote: nada; a D-17 cita a 002 como change dona.
+- Correção: `lib/configuration.ts` na 002 com `getConfigurationValue(key)`, `isZoneRestrictionEnabled()` (só o valor exato `"OFF"` desliga; ausente ou outro valor liga) e `getProximityDistanceMeters()` (inteiro em metros, padrão 50). 007/033/041/045 usam este módulo.
+
+### A-002-06 — A tela não tem RK
+- Evidência: `searchKnowledge` BUSINESS_RULE sem resultado; pacote com "0 requirement(s)".
+- Correção: nenhuma RK nesta change; tarefa 4.2 sem `getRule`.
+
+## Decisões
+
+### D-002-01 — API de escrita do cadastro só para administrador, com a guarda da 035 ligada depois
+
+- Change: 002-main-configurations · Achados: A-07 · Data: 2026-12-17
+- Impacto: alto · Confiança: média
+- Depende de: D-06, D-04 · Commit: —
+
+**Cenário:** A coordenadora Ana (sem `is_staff`) não vê "Configuraciones" no menu, mas um `POST /api/main_configurations` com `{"key": "PROXIMITY_DISTANCE", "value": "5000"}` mudaria o raio de aceitação de reportes de todas as empresas. No legado só o `/admin/` (staff) escreve nessa tabela. A guarda `requireStaff()` vem da 035, que roda no mesmo grupo e ainda não existe na `build/volund`.
+
+**Evidência:** `main/admin.py` (escrita só pelo admin); `app/(app)/(admin)/layout.tsx` da 001 ("la 035 pone aquí requireStaff()"); design da 035 (`requireStaff` nas rotas de Administración, leitura e escrita); `orquestracao/grupo.json` (035 e 002 no mesmo grupo).
+
+**Opções**
+- [x] **A (recomendo):** telas em `app/(app)/(admin)/` (a 035 as protege pelo layout ao ser juntada); cada rota de `/api/main_configurations` passa por `assertAdminApi(request)` de `lib/api/admin-guard.ts`, criado nesta change como ponto único que hoje não bloqueia e tem `// TODO(review): D-002-01`; o Planejar abre um achado para a primeira change depois da 035 trocar o corpo desse ponto por `requireStaff` (401/403) e acrescentar os testes ← **escolhida**
+- [ ] **B:** marcar a 002 como bloqueada até a 035 ser arquivada
+- [ ] **C:** a 002 cria a própria checagem de usuário sem a tabela de usuários
+
+**Por que A:** a 002 não pode depender de código que ainda não existe, e parar a change atrasa a cadeia dos mapas. Um ponto único faz a correção futura ser uma troca de corpo de função, com todas as rotas de cadastro (002, 003…) já passando por ele. O custo é uma janela em que a API de escrita do cadastro fica aberta a qualquer chamada da mesma origem na `build/volund`, sem dados reais (sem deploy até a 034).
+
+**Se trocar depois:** só o corpo de `assertAdminApi` e os testes de 401/403; as rotas não mudam. Se a 003 decidir outro arquivo para o mesmo papel, o Planejar unifica.
+
+**Linha para o config.yaml:** D-002-01 API de escrita de cadastro passa por `assertAdminApi` (lib/api/admin-guard.ts), ponto único que hoje não bloqueia (TODO(review)); a primeira change depois da 035 liga `requireStaff` nele (401/403); telas em app/(app)/(admin)/.
+
+**Revisão do João:** pendente
+
+### D-002-02 — Chave repetida: sem unicidade, como o legado; leitura pela linha mais antiga
+
+- Change: 002-main-configurations · Achados: A-002-05 · Data: 2026-12-17
+- Impacto: médio · Confiança: média
+- Depende de: D-17 · Commit: —
+
+**Cenário:** O administrador cadastra `PROXIMITY_DISTANCE = 50` e, semanas depois, sem ver o primeiro, cadastra `PROXIMITY_DISTANCE = 200`. No legado o admin aceita as duas linhas e a validação de reportes quebra (`MultipleObjectsReturned`).
+
+**Evidência:** `main/models.py` e `migrations/0001_initial.py` (sem `unique`); `maps/models.py` (`Configuration.objects.get(key=...)`).
+
+**Opções**
+- [x] **A (recomendo):** sem índice único, como o legado; o leitor usa a linha de menor `id` da chave, com `// TODO(review): D-002-02` ← **escolhida**
+- [ ] **B:** índice único em `key` e erro 400 "Ya existe…" ao repetir
+- [ ] **C:** reproduzir o erro 500 do legado
+
+**Por que A:** mantém o modelo de dados do legado e não quebra a validação de reportes. O custo é que a segunda linha é ignorada sem aviso. Sugestão (não recomendada por ser além do legado): unicidade em `key`.
+
+**Se trocar depois:** migração com índice único (exige limpar duplicatas), validação na API e cenário novo; o leitor não muda.
+
+**Linha para o config.yaml:** D-002-02 Configuration sem unique em key (como o legado); com chave repetida o leitor usa a linha de menor id (TODO(review)).
+
+**Revisão do João:** pendente
+
+### D-002-03 — PROXIMITY_DISTANCE não numérico vale o padrão 50
+
+- Change: 002-main-configurations · Achados: A-002-05 · Data: 2026-12-17
+- Impacto: baixo · Confiança: média
+- Depende de: D-17 · Commit: —
+
+**Cenário:** O administrador grava `PROXIMITY_DISTANCE = "50 m"`. No legado `int("50 m")` lança erro e o reporte de emergência falha com 500.
+
+**Evidência:** `maps/models.py` (`int(config.value)`; `DoesNotExist` → 50).
+
+**Opções**
+- [x] **A (recomendo):** valor que não é inteiro (após `trim`) vale 50, como a chave ausente, com `// TODO(review): D-002-03` ← **escolhida**
+- [ ] **B:** reproduzir o erro do legado
+- [ ] **C:** validar o valor dessa chave no cadastro
+
+**Por que A:** o erro não é comportamento defensável (mesmo critério da D-17) e não exige regra de cadastro que o legado não tem. O custo é que um valor errado passa despercebido.
+
+**Se trocar depois:** só `getProximityDistanceMeters`.
+
+**Linha para o config.yaml:** D-002-03 PROXIMITY_DISTANCE não inteiro vale 50, como a chave ausente (TODO(review)).
+
+**Revisão do João:** pendente
