@@ -1,0 +1,7 @@
+schema: spec-driven
+created: 2026-12-17
+goal: "Reporte público de emergencias por empresa: selector de tipo, formulario público sin login y confirmación"
+affected_areas:
+  - emergencies-public-report
+  - emergencies-emergencies
+  - emergencies-images

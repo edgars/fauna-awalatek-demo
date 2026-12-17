@@ -1,0 +1,7 @@
+schema: spec-driven
+created: 2026-12-17
+goal: "API del app móvil para emergencias e imágenes de emergencia, en las rutas del legado y con JWT"
+affected_areas:
+  - emergencies-mobile-api
+  - emergencies-emergencies
+  - emergencies-images

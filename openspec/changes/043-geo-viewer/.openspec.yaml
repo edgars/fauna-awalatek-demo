@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-17
+goal: "Geovisor (/geo-viewer/): mapa de emergencias activas, zonas y líneas de la empresa activa"
+affected_areas:
+  - geo-viewer

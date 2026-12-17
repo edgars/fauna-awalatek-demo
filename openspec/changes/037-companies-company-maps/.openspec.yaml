@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-17
+goal: "Vínculo empresa-mapas: zona de la empresa, zonas/puntos/líneas extra y grupo Mapa y Zonas del formulario de empresa"
+affected_areas:
+  - companies-company-maps

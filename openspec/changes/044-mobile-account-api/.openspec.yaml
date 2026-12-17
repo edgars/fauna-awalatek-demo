@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-17
+goal: "API móvil de cuentas: registro, usuario actual y ver/editar/eliminar el propio usuario"
+affected_areas:
+  - mobile-account-api

@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-17
+goal: "Empresa activa en la sesión: selector del menú, marca de la empresa, centro del mapa y filtro de las pantallas operativas"
+affected_areas:
+  - company-context

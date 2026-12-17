@@ -1,0 +1,7 @@
+schema: spec-driven
+created: 2026-12-17
+goal: "Informes de emergencias: exportación Excel configurable por empresa y PDF de una emergencia"
+affected_areas:
+  - emergencies-reports
+  - emergencies-emergencies
+  - companies-excelconfigs

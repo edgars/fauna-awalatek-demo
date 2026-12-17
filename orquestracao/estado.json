@@ -1,0 +1,457 @@
+{
+  "projeto": "Fauna 2.0",
+  "workspaceRnc": "c7083fa3-b257-4814-97b5-0d1ebaeda01f",
+  "branch": "build/volund",
+  "conferir": {
+    "etapa": "conferir",
+    "situacao": "concluida",
+    "data": "2026-12-17",
+    "commitInicial": "e54640b",
+    "relatorios": "orquestracao/conferir/",
+    "achados": "ACHADOS.md",
+    "decisoes": "D-01..D-28"
+  },
+  "loop": [
+    {
+      "ordem": 1,
+      "change": "001-project-foundation",
+      "dependeDe": [],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 2,
+      "change": "035-auth-and-access",
+      "dependeDe": [
+        "001"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 3,
+      "change": "002-main-configurations",
+      "dependeDe": [
+        "001"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 4,
+      "change": "003-main-emergencytypes",
+      "dependeDe": [
+        "001"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 5,
+      "change": "004-main-countries",
+      "dependeDe": [
+        "001"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 6,
+      "change": "005-main-states",
+      "dependeDe": [
+        "004"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 7,
+      "change": "006-main-cities",
+      "dependeDe": [
+        "005"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 8,
+      "change": "030-zones-zones",
+      "dependeDe": [
+        "001"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 9,
+      "change": "017-companies-companies",
+      "dependeDe": [
+        "003",
+        "035"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 10,
+      "change": "018-companies-categorytypes",
+      "dependeDe": [
+        "001"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 11,
+      "change": "020-companies-incidents",
+      "dependeDe": [
+        "003",
+        "017"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 12,
+      "change": "021-companies-excelconfigs",
+      "dependeDe": [
+        "017"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 13,
+      "change": "028-users-users",
+      "dependeDe": [
+        "017",
+        "035"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 14,
+      "change": "036-company-context",
+      "dependeDe": [
+        "017",
+        "028",
+        "035"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 15,
+      "change": "016-activities-changelogs",
+      "dependeDe": [
+        "035"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 16,
+      "change": "012-activities-clients",
+      "dependeDe": [
+        "016",
+        "017"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 17,
+      "change": "013-activities-projects",
+      "dependeDe": [
+        "012",
+        "016",
+        "017"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 18,
+      "change": "014-activities-activitylists",
+      "dependeDe": [
+        "012",
+        "013",
+        "017",
+        "035"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 19,
+      "change": "007-maps-zonemaps",
+      "dependeDe": [
+        "002",
+        "017"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 20,
+      "change": "008-maps-pointmaps",
+      "dependeDe": [
+        "017"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 21,
+      "change": "009-maps-linemaps",
+      "dependeDe": [
+        "007",
+        "017"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 22,
+      "change": "010-maps-roads",
+      "dependeDe": [
+        "007",
+        "009",
+        "017"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 23,
+      "change": "037-companies-company-maps",
+      "dependeDe": [
+        "007",
+        "008",
+        "009",
+        "010",
+        "017"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 24,
+      "change": "039-maps-import",
+      "dependeDe": [
+        "007",
+        "008",
+        "009",
+        "010",
+        "017",
+        "037"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 25,
+      "change": "019-companies-categories",
+      "dependeDe": [
+        "007",
+        "017",
+        "018"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 26,
+      "change": "011-files-videos",
+      "dependeDe": [
+        "017",
+        "035"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 27,
+      "change": "024-pecs-pages",
+      "dependeDe": [
+        "017"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 28,
+      "change": "025-pecs-menus",
+      "dependeDe": [
+        "017"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 29,
+      "change": "026-pecs-menuitems",
+      "dependeDe": [
+        "024",
+        "025"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 30,
+      "change": "029-users-notes",
+      "dependeDe": [
+        "035"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 31,
+      "change": "031-zones-contacts",
+      "dependeDe": [
+        "017",
+        "035"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 32,
+      "change": "027-notifications2-devices",
+      "dependeDe": [
+        "035"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 33,
+      "change": "038-notifications2-notifications",
+      "dependeDe": [
+        "027",
+        "028",
+        "035"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 34,
+      "change": "023-notifications-notifications",
+      "dependeDe": [
+        "028"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 35,
+      "change": "022-notifications-notificationlogs",
+      "dependeDe": [
+        "023"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 36,
+      "change": "044-mobile-account-api",
+      "dependeDe": [
+        "028",
+        "035"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 37,
+      "change": "032-emergencies-images",
+      "dependeDe": [
+        "035"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 38,
+      "change": "015-activities-activities",
+      "dependeDe": [
+        "014",
+        "016",
+        "032",
+        "038"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 39,
+      "change": "033-emergencies-emergencies",
+      "dependeDe": [
+        "003",
+        "006",
+        "007",
+        "008",
+        "010",
+        "012",
+        "013",
+        "015",
+        "017",
+        "019",
+        "021",
+        "028",
+        "032",
+        "036",
+        "037",
+        "038"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 40,
+      "change": "040-emergencies-reports",
+      "dependeDe": [
+        "021",
+        "033",
+        "036"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 41,
+      "change": "041-emergencies-public-report",
+      "dependeDe": [
+        "007",
+        "010",
+        "017",
+        "019",
+        "032",
+        "033",
+        "036"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 42,
+      "change": "045-emergencies-mobile-api",
+      "dependeDe": [
+        "032",
+        "033",
+        "035",
+        "037"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 43,
+      "change": "042-dashboard",
+      "dependeDe": [
+        "003",
+        "007",
+        "010",
+        "033",
+        "036"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 44,
+      "change": "043-geo-viewer",
+      "dependeDe": [
+        "007",
+        "009",
+        "032",
+        "033",
+        "036",
+        "037"
+      ],
+      "estado": "pendente"
+    },
+    {
+      "ordem": 45,
+      "change": "034-deployment",
+      "dependeDe": [
+        "todas"
+      ],
+      "estado": "pendente"
+    }
+  ],
+  "changesNovas": [
+    "035-auth-and-access",
+    "036-company-context",
+    "037-companies-company-maps",
+    "039-maps-import",
+    "038-notifications2-notifications",
+    "044-mobile-account-api",
+    "040-emergencies-reports",
+    "041-emergencies-public-report",
+    "045-emergencies-mobile-api",
+    "042-dashboard",
+    "043-geo-viewer"
+  ]
+}

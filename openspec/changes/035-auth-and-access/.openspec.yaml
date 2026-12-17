@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-17
+goal: "Autenticación y acceso: tabla de usuarios, grupos, login/logout web, guarda de rutas y JWT del app móvil"
+affected_areas:
+  - auth-and-access

@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-17
+goal: "Dashboard (página inicial /) con totales de emergencias de la empresa activa"
+affected_areas:
+  - dashboard

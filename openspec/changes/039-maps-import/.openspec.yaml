@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-17
+goal: "Importación SHP/KMZ de zonas, puntos, líneas y corredores viales"
+affected_areas:
+  - maps-import

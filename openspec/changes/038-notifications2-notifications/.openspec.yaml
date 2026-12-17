@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-17
+goal: "Envío de notificaciones push (notifications2): pantalla de envío, log de solo lectura, envío FCM y API móvil de lectura"
+affected_areas:
+  - notifications2-notifications
