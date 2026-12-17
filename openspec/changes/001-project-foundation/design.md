@@ -2,1076 +2,234 @@
 
 ## Context
 
-Stack decidido en el Architecture Canvas de RNC. Modelo de datos completo abajo; cada change de
-entidad repite solo su tabla.
+Stack del Architecture Canvas de RNC (diretiva del autor): Next.js + shadcn/ui, Prisma, sqlite,
+docker-compose, sin SSO. El legado es Django 4 ("Chilasi"), con plantillas server-side, Django admin
+para los catastros y una API DRF para la app móvil. La evidencia leída en el legado está en
+`orquestracao/001/evidencia.md`; los achados y decisiones de esta change en
+`orquestracao/001/decisoes.md`.
+
+Esta change **no crea ninguna tabla, pantalla ni regla de dominio**. El modelo de datos de cada entidad
+vive solo en el `design.md` de su change (A-001-01); las tablas M2M y entidades que el paquete ponía
+aquí como "de referencia" están en sus changes dueñas (A-09).
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Un esqueleto que arranca vacío (`docker compose up --build`) antes de la primera entidad.
-- Convenciones únicas que las changes de entidad solo reutilizan.
+- Una aplicación que arranca vacía (`npm run dev` y `docker compose up --build`) con el layout común.
+- Convenciones únicas (estructura, API, componentes, formatos, geometría) que las changes de entidad
+  solo reutilizan.
 
 **Non-Goals:**
-- Ninguna pantalla de dominio: llegan con las changes de entidad.
-- Ninguna migración de datos del legado.
+- Pantallas de dominio, login y guardas (035), empresa activa (036), despliegue de producción (034).
+- Migración de datos del legado.
 
 ## Decisions
 
-- **Stack** — frontend nextjs, backend nextjs + prisma, base de datos sqlite. Elegido en el canvas de RNC como sustituto soportado del legado.
-- **Biblioteca de UI — shadcn/ui** (https://ui.shadcn.com). Toda pantalla usa sus componentes; nunca una segunda biblioteca. Setup:
-  - `npx shadcn@latest init`
-  - `npx shadcn@latest add button input textarea select command popover calendar switch table pagination alert-dialog sonner form sidebar breadcrumb dropdown-menu`
-  Tema: CSS variables on `:root` and `.dark` (`--background`, `--foreground`, `--primary`, `--destructive`, `--border`, `--ring`…); dark mode toggles the `.dark` class on `<html>`.
-- **Locale y formatos** — locale es-MX, fechas `DD/MM/YYYY`, moneda `COL` (Configuración de la aplicación en RNC). Un formateador compartido por toda lista y formulario; nunca formatear inline.
-- **Un módulo por entidad gestionada** — ruta, API, validación y páginas propias; refleja la estructura pantalla-por-entidad del legado.
-- **Las tablas de referencia son lookups, no pantallas** — API de solo lectura; la FK guarda el id del registro relacionado. Reproduce el comportamiento del legado sin inventar CRUD.
-- **Configuración por entorno** — todo en `.env` con `.env.example` versionado; secretos nunca en el código.
+### Stack y estructura
 
-## Modelo de datos
+- **Una sola app Next.js** (App Router, TypeScript estricto, sin carpeta `src/`): pantallas y API en el
+  mismo proceso (D-23). Gestor de paquetes `npm`; `package-lock.json` versionado.
+- **Prisma + sqlite**: `prisma/schema.prisma` con `provider = "sqlite"` y `url = env("DATABASE_URL")`,
+  sin ningún `model` en esta change. Cliente único en `lib/db.ts` (singleton en desarrollo). Si la
+  versión estable de Prisma exige adaptador de driver o `prisma.config.ts`, se usa lo que su
+  documentación indique para sqlite, sin cambiar `DATABASE_URL`.
+- **Migraciones**: cada change que crea tablas genera su migración con
+  `npx prisma migrate dev --name <NNN>_<descripcion>`; nunca se edita una migración ya juntada.
+  El arranque (`npm run start` y el contenedor) ejecuta `prisma migrate deploy` antes de servir; sin
+  migraciones es un no-op.
+- **Pruebas (D-001-03)**: Vitest para unitarias y de API (route handlers llamados con `Request` reales
+  contra un sqlite descartable creado por prueba con `prisma migrate deploy`), Playwright para el smoke
+  y los e2e. Scripts: `test` (vitest run), `test:e2e` (playwright), `typecheck` (`tsc --noEmit`),
+  `lint` (eslint de Next), `build`.
 
-### MainConfiguration (`main_configuration`)
+Estructura (rutas relativas a la raíz del repo):
 
-| Columna | Tipo | Nulo |
+```text
+app/
+  layout.tsx                 # <html lang="es">, fuentes, ThemeProvider, <Toaster/> de sonner
+  (app)/                     # grupo autenticado: la 035 pone requireUser() en este layout
+    layout.tsx               # AppShell: SidebarProvider + AppSidebar + cabecera con migas
+    page.tsx                 # "/" Inicio provisional; la 042 lo sustituye por el Dashboard
+    (admin)/                 # grupo "Administración": la 035 pone requireStaff() en este layout
+      layout.tsx             # sin lógica en la 001; solo agrupa
+  api/
+    health/route.ts          # GET -> {"status":"ok"} tras SELECT 1 en la base; 503 si falla
+components/
+  ui/                        # generados por shadcn
+  app-shell/                 # app-sidebar.tsx, page-header.tsx, breadcrumbs.tsx
+  data/                      # data-table.tsx, list-filters.tsx, pagination-bar.tsx
+  states/                    # loading-state.tsx, empty-state.tsx, error-state.tsx, forbidden-state.tsx
+  form/                      # field.tsx, lookup.tsx, multi-select.tsx, date-field.tsx, date-time-field.tsx, readonly-field.tsx
+lib/
+  db.ts  env.ts  navigation.ts  format.ts  geo.ts
+  api/                       # handler.ts, pagination.ts, errors.ts, request-guard.ts
+prisma/schema.prisma
+tests/                       # unit/, api/, e2e/
+.env.example  Dockerfile  docker-compose.yml
+```
+
+Cada change de entidad usa `app/(app)/(admin)/<modulo>_<entidad>/` (catastros) o la ruta del legado
+que su `design.md` indique (pantallas operativas), y `app/api/<modulo>_<entidad>/`. Los grupos entre
+paréntesis no cambian la URL: la lista de países sigue en `/main_countries`.
+
+### Layout común (guía visual de la build)
+
+- **Barra lateral** (`Sidebar` de shadcn, colapsable; en < 768 px se abre como `Sheet`): cabecera con la
+  marca, cuerpo con los grupos de `lib/navigation.ts`, pie con el menú del usuario (vacío en la 001; la
+  035 añade "Salir"). Marca por defecto: el texto "Chilasi" (A-001-07); la 036 la sustituye por el
+  logo, fondo y color de texto de la empresa activa y añade el selector de empresa en la cabecera.
+- **Cabecera de página** (`PageHeader`): migas (`Breadcrumb`) arriba, título (`h1`) y a la derecha una
+  única acción principal opcional (`Button`). `<title>` del documento: `"<título> · Chilasi"`.
+- **Estados compartidos**: `LoadingState` (`Skeleton`), `EmptyState` (texto + acción opcional),
+  `ErrorState` (mensaje + "Reintentar"), `ForbiddenState` ("No tienes acceso a esta sección.", el
+  mismo texto del legado, RK-44f00407de5a; la 035 lo usa). Toda lista y formulario los usa.
+- **Lista** (`DataTable` sobre `Table` + `Pagination`): filtros arriba, columnas que identifican primero,
+  números a la derecha, fechas con `lib/format.ts`, tabla ancha con desplazamiento horizontal propio,
+  paginación con "Página X de Y" y total.
+- **Formulario**: etiqueta encima del campo, obligatorios marcados con `*`, error debajo del campo,
+  botón Guardar con estado de envío y deshabilitado mientras envía (sin doble clic), confirmación con
+  `sonner`. La edición envía solo los campos cambiados (D-001-01).
+- **Tema**: variables CSS de shadcn en `:root` y `.dark`; ningún color fijo en el código. Rojo
+  (`destructive`) solo para error y acción destructiva; situaciones con `Badge` y texto.
+- **Accesibilidad**: todo operable por teclado, foco visible, nada se rompe a 1366 px ni a 390 px.
+
+### Navegación (D-06)
+
+`lib/navigation.ts` exporta los grupos y un registro de ítems; cada change añade su ítem en este archivo
+(solo una línea nueva en su grupo, sin reordenar las demás):
+
+```ts
+export type NavGroupId = "operacion" | "administracion";
+export type NavItem = {
+  id: string;            // estable, p. ej. "dashboard", "main_countries"
+  label: string;         // español, verbose_name del legado (A-10)
+  href: string;
+  group: NavGroupId;
+  order: number;         // operación: 10 Dashboard, 20 Geovisor, 30 Emergencias, 40 Registrar
+  external?: boolean;    // abre en pestaña nueva (Registrar)
+  requiresStaff?: boolean; // true en todo el grupo "administracion"
+};
+export const NAV_GROUPS = [
+  { id: "operacion", label: null },              // sin rótulo, como el menú del legado
+  { id: "administracion", label: "Administración" },
+] as const;
+export const NAV_ITEMS: NavItem[] = [];           // vacío en la 001
+export function getNavigation(user: { isStaff: boolean; isSuperuser: boolean } | null): ...
+```
+
+- `getNavigation` devuelve los grupos con sus ítems ordenados (operación por `order`, administración
+  por `label` con `localeCompare("es")`), omite ítems `requiresStaff` cuando el usuario no es
+  `isStaff` ni `isSuperuser` (o es `null`) y omite grupos vacíos.
+- Ítems previstos (los añade la change dueña, no la 001): Dashboard `/` (042), Geovisor `/geo-viewer/`
+  (043), "{event_name}s" o "Emergencias" `/emergencies/` (033/036), Registrar `/public/<slug>/` externo y
+  solo con `allow_create_emergencies_by_web` (041); catastros de 002-031, 037 y 038 en "Administración".
+- La función que resuelve un rótulo dinámico (`{event_name}s`) recibe el contexto de empresa de la 036;
+  en la 001 los rótulos son texto fijo.
+
+### Convenciones de la API web
+
+Aplican a las APIs de las pantallas (`/api/<modulo>_<entidad>`, nombre ya usado por cada change:
+`/api/main_countries`, `/api/companies_companies`, …). La API de la app móvil vive en los caminos del
+legado (`/api/main/…`, `/api/emergencies/…`, D-10) y sigue el contrato de su change; no colide con
+estas rutas porque ningún prefijo del legado lleva `_<entidad>` (evidencia § 1).
+
+| Operación | Ruta | Respuesta |
 |---|---|---|
-| id | Int (PK, auto) | no |
-| key | String | no |
-| value | String | no |
+| Lista | `GET /api/<e>?page=1&size=100&q=texto&<filtro>=valor&ordering=campo\|-campo` | `200 {"items": [...], "total": n, "page": p, "size": s}` |
+| Consulta | `GET /api/<e>/:id` | `200 {…}` o `404 {"detail": "No encontrado."}` |
+| Alta | `POST /api/<e>` | `201 {…}` |
+| Edición | `PATCH /api/<e>/:id` con solo los campos cambiados | `200 {…}` |
+| Baja | `DELETE /api/<e>/:id`, solo si la change lo declara | `204` |
 
-### MainEmergencytypes (`main_emergencytypes`)
+- **Paginación (D-001-02)**: `page` desde 1; `size` por defecto 100 (el del Django admin del legado),
+  mínimo 1, máximo 100; valores inválidos → `400 {"page": ["…"]}`. `q` busca en los campos que la change
+  declare (los `search_fields` del admin legado). Sin `ordering`, el orden de la change o `id`.
+- **Error de validación**: `400` con la forma del DRF del legado: `{"<campo>": ["<mensaje>"]}`; error
+  sin campo en `"non_field_errors"`. Validación con `zod` en el servidor; `lib/api/errors.ts` convierte
+  el `ZodError` a esa forma. Los mensajes son los de la change (los del legado cuando existen).
+- **Otros errores**: `404 {"detail": "No encontrado."}`, `405` para método no declarado, `500
+  {"detail": "Error interno."}` sin traza. `401`/`403` los define la 035.
+- **Guarda de escritura** (`lib/api/request-guard.ts`): en `POST`, `PATCH`, `PUT` y `DELETE`, si llega
+  cabecera `Origin` debe ser igual al origen de `APP_BASE_URL`, si no `403 {"detail": "Origen no
+  permitido."}`; el cuerpo debe ser `application/json` (o `multipart/form-data` en las rutas con archivo
+  que la change declare), si no `415 {"detail": "Tipo de contenido no soportado."}`. No hay CORS: la
+  app y su API comparten origen (A-001-05).
+- **Envoltorio** `lib/api/handler.ts`: `withApi(handler, { methods, multipart? })` aplica la guarda,
+  captura `ZodError` → `400`, `NotFoundError` → `404` y cualquier otro error → `500` con log en
+  servidor.
 
-| Columna | Tipo | Nulo |
+### Mapa de componentes (columna *Componente* de los `design.md`)
+
+| Componente | shadcn/ui | Comportamiento común |
 |---|---|---|
-| id | Int (PK, auto) | no |
-| name | String | no |
-| icon | String | no |
-| market | String | no |
-| markerColor | String | no |
-| area1 | Int | no |
-| area2 | Int | no |
-| area3 | Int | no |
-
-**Relaciones:**
-- tiene muchos `CompaniesIncident`
-- tiene muchos `EmergenciesEmergency`
-
-### MainCountry (`main_country`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| name | String | no |
-| isoCode | String | no |
-| slug | String | no |
-
-**Relaciones:**
-- tiene muchos `MainState`
-
-### MainState (`main_state`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| countryId | Int? | sí |
-| name | String | no |
-| daneCode | String | no |
-| geonamesCode | String? | sí |
-| slug | String | no |
-
-**Relaciones:**
-- pertenece a `MainCountry` vía `countryId`
-- tiene muchos `MainCity`
-
-### MainCity (`main_city`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| stateId | Int | no |
-| name | String | no |
-| daneCode | String | no |
-| slug | String | no |
-| coordsLat | Float? | sí |
-| coordsLong | Float? | sí |
-| geoLocation | String? | sí |
-
-**Relaciones:**
-- pertenece a `MainState` vía `stateId`
-- tiene muchos `EmergenciesEmergency`
-
-### MapsZonemap (`maps_zonemap`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| name | String? | sí |
-| description | String? | sí |
-| timestamp | DateTime? | sí |
-| begin | DateTime? | sí |
-| end | DateTime? | sí |
-| altitudeMode | String? | sí |
-| tessellate | Int? | sí |
-| extrude | Int? | sí |
-| visibility | Int? | sí |
-| drawOrder | Int? | sí |
-| icon | String? | sí |
-| snippet | String? | sí |
-| tag | String? | sí |
-| displayInMap | Boolean | no |
-| filename | String? | sí |
-| mpoly | String | no |
-| ownerId | Int? | sí |
-| borderColor | String | no |
-| backgroundColor | String | no |
-| opacity | Float | no |
-| isBlock | Boolean | no |
-
-**Relaciones:**
-- pertenece a `CompaniesCompany` vía `ownerId`
-- tiene muchos `MapsLinemap`
-- tiene muchos `MapsRoad`
-- tiene muchos `CompaniesCompany`
-- tiene muchos `EmergenciesEmergency`
-
-### MapsPointmap (`maps_pointmap`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| name | String? | sí |
-| description | String? | sí |
-| timestamp | DateTime? | sí |
-| begin | DateTime? | sí |
-| end | DateTime? | sí |
-| altitudeMode | String? | sí |
-| tessellate | Int? | sí |
-| extrude | Int? | sí |
-| visibility | Int? | sí |
-| drawOrder | Int? | sí |
-| icon | String? | sí |
-| snippet | String? | sí |
-| tag | String? | sí |
-| displayInMap | Boolean | no |
-| filename | String? | sí |
-| point | String | no |
-| ownerId | Int? | sí |
-
-**Relaciones:**
-- pertenece a `CompaniesCompany` vía `ownerId`
-- tiene muchos `EmergenciesEmergency`
-
-### MapsLinemap (`maps_linemap`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| name | String? | sí |
-| description | String? | sí |
-| timestamp | DateTime? | sí |
-| begin | DateTime? | sí |
-| end | DateTime? | sí |
-| altitudeMode | String? | sí |
-| tessellate | Int? | sí |
-| extrude | Int? | sí |
-| visibility | Int? | sí |
-| drawOrder | Int? | sí |
-| icon | String? | sí |
-| snippet | String? | sí |
-| tag | String? | sí |
-| displayInMap | Boolean | no |
-| filename | String? | sí |
-| line | String | no |
-| objectId | Int? | sí |
-| shapeLength | Float? | sí |
-| ownerId | Int? | sí |
-| color | String | no |
-| zoneId | Int? | sí |
-
-**Relaciones:**
-- pertenece a `CompaniesCompany` vía `ownerId`
-- pertenece a `MapsZonemap` vía `zoneId`
-- tiene muchos `MapsRoad`
-
-### MapsRoad (`maps_road`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| name | String | no |
-| lineMapId | Int? | sí |
-| ownerId | Int? | sí |
-| zoneId | Int? | sí |
-
-**Relaciones:**
-- pertenece a `MapsLinemap` vía `lineMapId`
-- pertenece a `CompaniesCompany` vía `ownerId`
-- pertenece a `MapsZonemap` vía `zoneId`
-- tiene muchos `EmergenciesEmergency`
-
-### FilesVideo (`files_video`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| file | String | no |
-| thumbnails | String? | sí |
-| fileType | String? | sí |
-| size | BigInt | no |
-| title | String? | sí |
-| tags | String? | sí |
-| companyId | Int | no |
-| created | DateTime | no |
-| updated | DateTime | no |
-| userCreatedId | BigInt | no |
-
-**Relaciones:**
-- pertenece a `CompaniesCompany` vía `companyId`
-
-### ActivitiesClient (`activities_client`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| name | String | no |
-| companyId | Int | no |
-
-**Relaciones:**
-- pertenece a `CompaniesCompany` vía `companyId`
-- tiene muchos `ActivitiesActivitylist`
-- tiene muchos `ActivitiesProject`
-- tiene muchos `EmergenciesEmergency`
-
-### ActivitiesProject (`activities_project`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| name | String | no |
-| clientId | Int? | sí |
-| companyId | Int? | sí |
-
-**Relaciones:**
-- pertenece a `ActivitiesClient` vía `clientId`
-- pertenece a `CompaniesCompany` vía `companyId`
-- tiene muchos `ActivitiesActivitylist`
-- tiene muchos `EmergenciesEmergency`
-
-### ActivitiesActivitylist (`activities_activitylist`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| name | String | no |
-| companyId | Int | no |
-| projectId | Int? | sí |
-| clientId | Int? | sí |
-| userCreatedId | Int | no |
-
-**Relaciones:**
-- pertenece a `CompaniesCompany` vía `companyId`
-- pertenece a `ActivitiesProject` vía `projectId`
-- pertenece a `ActivitiesClient` vía `clientId`
-- pertenece a `UsersUser` vía `userCreatedId`
-- tiene muchos `ActivitiesActivity`
-
-### ActivitiesActivity (`activities_activity`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| activityListId | Int | no |
-| name | String | no |
-| description | String? | sí |
-| startDate | DateTime? | sí |
-| endDate | DateTime? | sí |
-| wikiUrl | String? | sí |
-| progress | Int | no |
-| priority | String | no |
-| registerDate | DateTime | no |
-| dateModified | DateTime | no |
-| userCreatedId | Int | no |
-
-**Relaciones:**
-- pertenece a `ActivitiesActivitylist` vía `activityListId`
-- pertenece a `UsersUser` vía `userCreatedId`
-- tiene muchos `EmergenciesEmergency`
-
-### ActivitiesChangelog (`activities_changelog`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| userId | Int | no |
-| modelType | String | no |
-| objectId | Int | no |
-| fieldName | String | no |
-| oldValue | String? | sí |
-| newValue | String? | sí |
-| timestamp | DateTime | no |
-
-**Relaciones:**
-- pertenece a `UsersUser` vía `userId`
-
-### CompaniesCompany (`companies_company`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| name | String | no |
-| projectName | String? | sí |
-| alias | String? | sí |
-| fullName | String | no |
-| slug | String | no |
-| nit | String | no |
-| tag | String | no |
-| website | String? | sí |
-| street | String? | sí |
-| city | String? | sí |
-| email | String? | sí |
-| phone | String? | sí |
-| active | Boolean | no |
-| logo | String? | sí |
-| publicBackground | String? | sí |
-| sidebarBackground | String? | sí |
-| background | String? | sí |
-| wikiIcon | String? | sí |
-| wikiTitle | String? | sí |
-| formType | String | no |
-| companyRegistration | String | no |
-| hash | String? | sí |
-| textColor | String? | sí |
-| displayPublicDetail | Boolean | no |
-| reportSentText | String? | sí |
-| publicTitleForm | String? | sí |
-| eventName | String? | sí |
-| categoryLabel | String? | sí |
-| requiredEmergencyControlPoint | Boolean | no |
-| allowCreateEmergenciesByWeb | Boolean | no |
-| extraEmergencyCategories | String? | sí |
-| zoneId | Int? | sí |
-
-**Relaciones:**
-- pertenece a `MapsZonemap` vía `zoneId`
-- tiene muchos `MapsZonemap`
-- tiene muchos `MapsPointmap`
-- tiene muchos `MapsLinemap`
-- tiene muchos `MapsRoad`
-- tiene muchos `FilesVideo`
-- tiene muchos `ActivitiesActivitylist`
-- tiene muchos `ActivitiesProject`
-- tiene muchos `ActivitiesClient`
-- tiene muchos `CompaniesCategory`
-- tiene muchos `CompaniesIncident`
-- tiene muchos `CompaniesExcelconfig`
-- tiene muchos `PecsMenu`
-- tiene muchos `PecsPage`
-- tiene muchos `ZonesContact`
-- tiene muchos `EmergenciesEmergency`
-
-### CompaniesCategorytype (`companies_categorytype`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| name | String | no |
-
-**Relaciones:**
-- tiene muchos `CompaniesCategory`
-
-### CompaniesCategory (`companies_category`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| typeId | Int? | sí |
-| companyId | Int? | sí |
-| name | String | no |
-| icon | String? | sí |
-
-**Relaciones:**
-- pertenece a `CompaniesCategorytype` vía `typeId`
-- pertenece a `CompaniesCompany` vía `companyId`
-- tiene muchos `EmergenciesEmergency`
-
-### CompaniesIncident (`companies_incident`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| companyId | Int | no |
-| title | String | no |
-| image | String? | sí |
-| description | String? | sí |
-| order | Int | no |
-| link | String? | sí |
-| mainEmergencyId | Int? | sí |
-
-**Relaciones:**
-- pertenece a `CompaniesCompany` vía `companyId`
-- pertenece a `MainEmergencytypes` vía `mainEmergencyId`
-
-### CompaniesExcelconfig (`companies_excelconfig`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| companyId | Int | no |
-| reportName | String | no |
-
-**Relaciones:**
-- pertenece a `CompaniesCompany` vía `companyId`
-
-### NotificationsNotificationlog (`notifications_notificationlog`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| timestamp | DateTime | no |
-| success | Boolean | no |
-| isTest | Boolean | no |
-| service | String | no |
-| parameters | String | no |
-| message | String | no |
-| notificationId | Int | no |
-| error | String | no |
-
-### NotificationsNotification (`notifications_notification`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| title | String | no |
-| description | String | no |
-| extra | String? | sí |
-| sendToAll | Boolean | no |
-
-### PecsPage (`pecs_page`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| title | String | no |
-| companyId | Int | no |
-| subtitle | String | no |
-| content | String? | sí |
-| moreInformation | String? | sí |
-| links | String? | sí |
-| contacts | String? | sí |
-| descriptionName | String | no |
-| description | String | no |
-| video | String? | sí |
-| image | String? | sí |
-| keywords | String | no |
-| lastModified | DateTime | no |
-| created | DateTime | no |
-| published | Boolean | no |
-| template | String | no |
-| headerImage | String? | sí |
-| mainImage | String? | sí |
-| shakeForms | String? | sí |
-| footerImage | String? | sí |
-
-**Relaciones:**
-- pertenece a `CompaniesCompany` vía `companyId`
-- tiene muchos `PecsMenuitem`
-
-### PecsMenu (`pecs_menu`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| name | String | no |
-| companyId | Int | no |
-
-**Relaciones:**
-- pertenece a `CompaniesCompany` vía `companyId`
-- tiene muchos `PecsMenuitem`
-
-### PecsMenuitem (`pecs_menuitem`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| lft | Int | no |
-| rght | Int | no |
-| treeId | Int | no |
-| level | Int | no |
-| title | String | no |
-| link | String | no |
-| description | String | no |
-| published | Boolean | no |
-| video | String? | sí |
-| pageId | Int? | sí |
-| menuId | Int? | sí |
-| parentId | BigInt? | sí |
-
-**Relaciones:**
-- pertenece a `PecsPage` vía `pageId`
-- pertenece a `PecsMenu` vía `menuId`
-
-### Notifications2Device (`notifications2_device`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| userCreatedId | Int | no |
-| deviceToken | String | no |
-| deviceType | String | no |
-
-**Relaciones:**
-- pertenece a `UsersUser` vía `userCreatedId`
-
-### UsersUser (`users_user`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| password | String | no |
-| lastLogin | DateTime? | sí |
-| isSuperuser | Boolean | no |
-| username | String | no |
-| firstName | String | no |
-| lastName | String | no |
-| isStaff | Boolean | no |
-| isActive | Boolean | no |
-| dateJoined | DateTime | no |
-| email | String | no |
-| created | DateTime | no |
-| modified | DateTime | no |
-| avatar | String? | sí |
-| sendNotifications | Boolean | no |
-
-**Relaciones:**
-- tiene muchos `ActivitiesActivity`
-- tiene muchos `ActivitiesActivitylist`
-- tiene muchos `ActivitiesChangelog`
-- tiene muchos `Notifications2Device`
-- tiene muchos `UsersNote`
-- tiene muchos `ZonesContact`
-- tiene muchos `EmergenciesEmergency`
-- tiene muchos `EmergenciesImage`
-
-### UsersNote (`users_note`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| title | String | no |
-| body | String | no |
-| registerDate | DateTime | no |
-| userCreatedId | Int | no |
-
-**Relaciones:**
-- pertenece a `UsersUser` vía `userCreatedId`
-
-### ZonesZone (`zones_zone`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| name | String? | sí |
-
-### ZonesContact (`zones_contact`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| firstName | String? | sí |
-| lastName | String? | sí |
-| email | String? | sí |
-| companyId | Int | no |
-| phone | String? | sí |
-| address | String? | sí |
-| description | String? | sí |
-| userCreatedId | Int | no |
-| isActive | Boolean | no |
-
-**Relaciones:**
-- pertenece a `CompaniesCompany` vía `companyId`
-- pertenece a `UsersUser` vía `userCreatedId`
-
-### EmergenciesImage (`emergencies_image`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| name | String? | sí |
-| modelId | Int | no |
-| image | String | no |
-| thumbnail | String? | sí |
-| default | Boolean | no |
-| width | Float | no |
-| height | Float | no |
-| registerDate | DateTime | no |
-| userCreatedId | Int | no |
-
-**Relaciones:**
-- pertenece a `EmergenciesMultiimage` vía `modelId`
-- pertenece a `UsersUser` vía `userCreatedId`
-
-### EmergenciesEmergency (`emergencies_emergency`)
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| description | String | no |
-| latitude | String? | sí |
-| longitude | String? | sí |
-| startTime | DateTime? | sí |
-| finishTime | DateTime? | sí |
-| registerDate | DateTime | no |
-| dateModified | DateTime | no |
-| emergencyTypeId | Int | no |
-| emergencyLevel | String | no |
-| status | String | no |
-| extraCategory | Int? | sí |
-| controlPointId | Int? | sí |
-| companyId | Int | no |
-| userCreatedId | Int | no |
-| source | String? | sí |
-| fullname | String? | sí |
-| phone | String? | sí |
-| avatarUrl | String? | sí |
-| caseNumber | String? | sí |
-| contingencyControlled | Boolean | no |
-| sourceGenerator | String? | sí |
-| environmentalAuthority | String? | sí |
-| causeOfIncident | String? | sí |
-| substanceInvolved | String? | sí |
-| unCode | String? | sí |
-| casNumber | String? | sí |
-| substanceCharacterization | String? | sí |
-| spilledAmount | Decimal | no |
-| measurementUnit | String? | sí |
-| planActivationDate | DateTime? | sí |
-| planActivationTime | DateTime? | sí |
-| companyZoneId | Int? | sí |
-| cityId | Int? | sí |
-| roadId | Int? | sí |
-| village | String? | sí |
-| locationDescription | String? | sí |
-| coordinateType | String? | sí |
-| coordinateOrigin | String | no |
-| northCoordinate | Float? | sí |
-| eastCoordinate | Float? | sí |
-| geometryType | String? | sí |
-| magneticPlanAttachment | String? | sí |
-| locationDetailsCache | String? | sí |
-| locationName | String? | sí |
-| naturalResourcesAffected | String? | sí |
-| waterBodyAffected | String? | sí |
-| mainWaterBodyAffected | String? | sí |
-| groundwaterAffected | String? | sí |
-| aquiferType | String? | sí |
-| floraAffected | String? | sí |
-| faunaAffected | String? | sí |
-| hasCommunityAffected | Boolean | no |
-| communityAffectedType | String? | sí |
-| ethnicCommunitiesAffected | String? | sí |
-| actionsTaken | String? | sí |
-| actionsDescription | String? | sí |
-| externalSupportRequired | String? | sí |
-| supportingEntitiesList | String? | sí |
-| limitationForContingencyAttention | String? | sí |
-| lastNotificationSent | DateTime? | sí |
-| projectId | Int? | sí |
-| clientId | Int? | sí |
-| projectActivityId | Int? | sí |
-| images | String? | sí |
-
-**Relaciones:**
-- pertenece a `MainEmergencytypes` vía `emergencyTypeId`
-- pertenece a `MapsZonemap` vía `companyZoneId`
-- pertenece a `MapsRoad` vía `roadId`
-- pertenece a `CompaniesCategory` vía `extraCategory`
-- pertenece a `MapsPointmap` vía `controlPointId`
-- pertenece a `CompaniesCompany` vía `companyId`
-- pertenece a `UsersUser` vía `userCreatedId`
-- pertenece a `MainCity` vía `cityId`
-- pertenece a `ActivitiesProject` vía `projectId`
-- pertenece a `ActivitiesClient` vía `clientId`
-- pertenece a `ActivitiesActivity` vía `projectActivityId`
-
-### ActivitiesActivitylistAssignedTo (`activities_activitylist_assigned_to`)  _— tabla de referencia_
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| activitylistId | BigInt | no |
-| userId | BigInt | no |
-
-### ActivitiesActivityAssignedTo (`activities_activity_assigned_to`)  _— tabla de referencia_
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| activityId | BigInt | no |
-| userId | BigInt | no |
-
-### ActivitiesTask (`activities_task`)  _— tabla de referencia_
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| activityId | BigInt | no |
-| description | String | no |
-| isCompleted | Boolean | no |
-| taskOrder | Int | no |
-| userCreatedId | BigInt | no |
-
-### CompaniesCompanyEmergenciesAllowed (`companies_company_emergencies_allowed`)  _— tabla de referencia_
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| companyId | BigInt | no |
-| emergencytypesId | BigInt | no |
-
-### CompaniesCompanyExtraZones (`companies_company_extra_zones`)  _— tabla de referencia_
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| companyId | BigInt | no |
-| zonemapId | BigInt | no |
-
-### CompaniesCompanyExtraPoints (`companies_company_extra_points`)  _— tabla de referencia_
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| companyId | BigInt | no |
-| pointmapId | BigInt | no |
-
-### CompaniesCompanyExtraLines (`companies_company_extra_lines`)  _— tabla de referencia_
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| companyId | BigInt | no |
-| linemapId | BigInt | no |
-
-### CompaniesCategoryZones (`companies_category_zones`)  _— tabla de referencia_
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| categoryId | BigInt | no |
-| zonemapId | BigInt | no |
-
-### CompaniesIncidentEmergencyTypes (`companies_incident_emergency_types`)  _— tabla de referencia_
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| incidentId | BigInt | no |
-| emergencytypesId | BigInt | no |
-
-### CompaniesExcelcolumnconfig (`companies_excelcolumnconfig`)  _— tabla de referencia_
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| excelConfigId | BigInt | no |
-| position | Int | no |
-| headerTitle | String | no |
-| columnName | String | no |
-| processingMethod | String? | sí |
-
-### NotificationsNotificationRecipients (`notifications_notification_recipients`)  _— tabla de referencia_
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| notificationId | BigInt | no |
-| userId | BigInt | no |
-
-### Notifications2Notificationlog (`notifications2_notificationlog`)  _— tabla de referencia_
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| timestamp | DateTime | no |
-| data | String? | sí |
-| message | String | no |
-| notificationId | Int | no |
-
-### Notifications2Notification (`notifications2_notification`)  _— tabla de referencia_
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| title | String | no |
-| body | String | no |
-| data | String? | sí |
-| sendToAll | Boolean | no |
-
-### Notifications2NotificationRecipients (`notifications2_notification_recipients`)  _— tabla de referencia_
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| notificationId | BigInt | no |
-| userId | BigInt | no |
-
-### UsersUserCompanies (`users_user_companies`)  _— tabla de referencia_
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| userId | BigInt | no |
-| companyId | BigInt | no |
-
-### EmergenciesMultiimage (`emergencies_multiimage`)  _— tabla de referencia_
-
-| Columna | Tipo | Nulo |
-|---|---|---|
-| id | Int (PK, auto) | no |
-| name | String? | sí |
-
-**Relaciones:**
-- tiene muchos `EmergenciesImage`
-
-## Relaciones probables (derivadas — confirmar antes de imponer)
-
-El legado no declara claves foráneas. Estas coincidencias de nombre sugieren joins; confirma contra
-el código legado (o por el MCP de RNC) antes de crear constraints. El schema no las incluye.
-
-- **MainEmergencytypes** ↔ **MapsZonemap** comparten `icon` — probablemente unidas por ello en el legado.
-- **MainEmergencytypes** ↔ **MapsPointmap** comparten `icon` — probablemente unidas por ello en el legado.
-- **MainEmergencytypes** ↔ **MapsLinemap** comparten `icon` — probablemente unidas por ello en el legado.
-- **MainEmergencytypes** ↔ **CompaniesCategory** comparten `icon` — probablemente unidas por ello en el legado.
-- **MainCountry** ↔ **MainState** comparten `slug` — probablemente unidas por ello en el legado.
-- **MainCountry** ↔ **MainCity** comparten `slug` — probablemente unidas por ello en el legado.
-- **MainCountry** ↔ **CompaniesCompany** comparten `slug` — probablemente unidas por ello en el legado.
-- **MainState** ↔ **MainCity** comparten `daneCode`, `slug` — probablemente unidas por ello en el legado.
-- **MainState** ↔ **CompaniesCompany** comparten `slug` — probablemente unidas por ello en el legado.
-- **MainCity** ↔ **CompaniesCompany** comparten `slug` — probablemente unidas por ello en el legado.
-- **MapsZonemap** ↔ **MapsPointmap** comparten `timestamp`, `begin`, `end`, `altitudeMode`, `tessellate`, `extrude`, `visibility`, `drawOrder`, `icon`, `snippet`, `tag`, `displayInMap`, `filename`, `ownerId` — probablemente unidas por ello en el legado.
-- **MapsZonemap** ↔ **MapsLinemap** comparten `timestamp`, `begin`, `end`, `altitudeMode`, `tessellate`, `extrude`, `visibility`, `drawOrder`, `icon`, `snippet`, `tag`, `displayInMap`, `filename`, `ownerId` — probablemente unidas por ello en el legado.
-- **MapsZonemap** ↔ **MapsRoad** comparten `ownerId` — probablemente unidas por ello en el legado.
-- **MapsZonemap** ↔ **ActivitiesChangelog** comparten `timestamp` — probablemente unidas por ello en el legado.
-- **MapsZonemap** ↔ **CompaniesCompany** comparten `tag` — probablemente unidas por ello en el legado.
-- **MapsZonemap** ↔ **CompaniesCategory** comparten `icon` — probablemente unidas por ello en el legado.
-- **MapsZonemap** ↔ **NotificationsNotificationlog** comparten `timestamp` — probablemente unidas por ello en el legado.
-- **MapsZonemap** ↔ **Notifications2Notificationlog** comparten `timestamp` — probablemente unidas por ello en el legado.
-- **MapsPointmap** ↔ **MapsLinemap** comparten `timestamp`, `begin`, `end`, `altitudeMode`, `tessellate`, `extrude`, `visibility`, `drawOrder`, `icon`, `snippet`, `tag`, `displayInMap`, `filename`, `ownerId` — probablemente unidas por ello en el legado.
-- **MapsPointmap** ↔ **MapsRoad** comparten `ownerId` — probablemente unidas por ello en el legado.
-- **MapsPointmap** ↔ **ActivitiesChangelog** comparten `timestamp` — probablemente unidas por ello en el legado.
-- **MapsPointmap** ↔ **CompaniesCompany** comparten `tag` — probablemente unidas por ello en el legado.
-- **MapsPointmap** ↔ **CompaniesCategory** comparten `icon` — probablemente unidas por ello en el legado.
-- **MapsPointmap** ↔ **NotificationsNotificationlog** comparten `timestamp` — probablemente unidas por ello en el legado.
-- **MapsPointmap** ↔ **Notifications2Notificationlog** comparten `timestamp` — probablemente unidas por ello en el legado.
-- **MapsLinemap** ↔ **MapsRoad** comparten `ownerId`, `zoneId` — probablemente unidas por ello en el legado.
-- **MapsLinemap** ↔ **ActivitiesChangelog** comparten `objectId`, `timestamp` — probablemente unidas por ello en el legado.
-- **MapsLinemap** ↔ **CompaniesCompany** comparten `tag`, `zoneId` — probablemente unidas por ello en el legado.
-- **MapsLinemap** ↔ **CompaniesCategory** comparten `icon` — probablemente unidas por ello en el legado.
-- **MapsLinemap** ↔ **NotificationsNotificationlog** comparten `timestamp` — probablemente unidas por ello en el legado.
-- **MapsLinemap** ↔ **Notifications2Notificationlog** comparten `timestamp` — probablemente unidas por ello en el legado.
-- **MapsRoad** ↔ **CompaniesCompany** comparten `zoneId` — probablemente unidas por ello en el legado.
-- **MapsRoad** ↔ **CompaniesCompanyExtraLines** comparten `linemapId` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **ActivitiesClient** comparten `companyId` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **ActivitiesProject** comparten `companyId` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **ActivitiesActivitylist** comparten `companyId`, `userCreatedId` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **ActivitiesActivity** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **CompaniesCategory** comparten `companyId` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **CompaniesIncident** comparten `companyId`, `title` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **CompaniesExcelconfig** comparten `companyId` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **NotificationsNotification** comparten `title` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **PecsPage** comparten `title`, `companyId`, `created` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **PecsMenu** comparten `companyId` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **PecsMenuitem** comparten `title` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **Notifications2Device** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **UsersUser** comparten `created` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **UsersNote** comparten `title`, `userCreatedId` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **ZonesContact** comparten `companyId`, `userCreatedId` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **EmergenciesImage** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **EmergenciesEmergency** comparten `companyId`, `userCreatedId` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **ActivitiesTask** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **CompaniesCompanyEmergenciesAllowed** comparten `companyId` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **CompaniesCompanyExtraZones** comparten `companyId` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **CompaniesCompanyExtraPoints** comparten `companyId` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **CompaniesCompanyExtraLines** comparten `companyId` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **Notifications2Notification** comparten `title` — probablemente unidas por ello en el legado.
-- **FilesVideo** ↔ **UsersUserCompanies** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesClient** ↔ **ActivitiesProject** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesClient** ↔ **ActivitiesActivitylist** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesClient** ↔ **CompaniesCategory** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesClient** ↔ **CompaniesIncident** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesClient** ↔ **CompaniesExcelconfig** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesClient** ↔ **PecsPage** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesClient** ↔ **PecsMenu** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesClient** ↔ **ZonesContact** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesClient** ↔ **EmergenciesEmergency** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesClient** ↔ **CompaniesCompanyEmergenciesAllowed** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesClient** ↔ **CompaniesCompanyExtraZones** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesClient** ↔ **CompaniesCompanyExtraPoints** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesClient** ↔ **CompaniesCompanyExtraLines** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesClient** ↔ **UsersUserCompanies** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesProject** ↔ **ActivitiesActivitylist** comparten `companyId`, `clientId` — probablemente unidas por ello en el legado.
-- **ActivitiesProject** ↔ **CompaniesCategory** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesProject** ↔ **CompaniesIncident** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesProject** ↔ **CompaniesExcelconfig** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesProject** ↔ **PecsPage** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesProject** ↔ **PecsMenu** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesProject** ↔ **ZonesContact** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesProject** ↔ **EmergenciesEmergency** comparten `companyId`, `clientId` — probablemente unidas por ello en el legado.
-- **ActivitiesProject** ↔ **CompaniesCompanyEmergenciesAllowed** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesProject** ↔ **CompaniesCompanyExtraZones** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesProject** ↔ **CompaniesCompanyExtraPoints** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesProject** ↔ **CompaniesCompanyExtraLines** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesProject** ↔ **UsersUserCompanies** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivitylist** ↔ **ActivitiesActivity** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivitylist** ↔ **CompaniesCategory** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivitylist** ↔ **CompaniesIncident** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivitylist** ↔ **CompaniesExcelconfig** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivitylist** ↔ **PecsPage** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivitylist** ↔ **PecsMenu** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivitylist** ↔ **Notifications2Device** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivitylist** ↔ **UsersNote** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivitylist** ↔ **ZonesContact** comparten `companyId`, `userCreatedId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivitylist** ↔ **EmergenciesImage** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivitylist** ↔ **EmergenciesEmergency** comparten `companyId`, `userCreatedId`, `projectId`, `clientId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivitylist** ↔ **ActivitiesTask** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivitylist** ↔ **CompaniesCompanyEmergenciesAllowed** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivitylist** ↔ **CompaniesCompanyExtraZones** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivitylist** ↔ **CompaniesCompanyExtraPoints** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivitylist** ↔ **CompaniesCompanyExtraLines** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivitylist** ↔ **UsersUserCompanies** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivity** ↔ **Notifications2Device** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivity** ↔ **UsersNote** comparten `registerDate`, `userCreatedId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivity** ↔ **ZonesContact** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivity** ↔ **EmergenciesImage** comparten `registerDate`, `userCreatedId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivity** ↔ **EmergenciesEmergency** comparten `registerDate`, `dateModified`, `userCreatedId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivity** ↔ **ActivitiesActivitylistAssignedTo** comparten `activitylistId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivity** ↔ **ActivitiesTask** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **ActivitiesChangelog** ↔ **NotificationsNotificationlog** comparten `timestamp` — probablemente unidas por ello en el legado.
-- **ActivitiesChangelog** ↔ **ActivitiesActivitylistAssignedTo** comparten `userId` — probablemente unidas por ello en el legado.
-- **ActivitiesChangelog** ↔ **ActivitiesActivityAssignedTo** comparten `userId` — probablemente unidas por ello en el legado.
-- **ActivitiesChangelog** ↔ **NotificationsNotificationRecipients** comparten `userId` — probablemente unidas por ello en el legado.
-- **ActivitiesChangelog** ↔ **Notifications2Notificationlog** comparten `timestamp` — probablemente unidas por ello en el legado.
-- **ActivitiesChangelog** ↔ **Notifications2NotificationRecipients** comparten `userId` — probablemente unidas por ello en el legado.
-- **ActivitiesChangelog** ↔ **UsersUserCompanies** comparten `userId` — probablemente unidas por ello en el legado.
-- **CompaniesCompany** ↔ **UsersUser** comparten `email` — probablemente unidas por ello en el legado.
-- **CompaniesCompany** ↔ **ZonesContact** comparten `email`, `phone` — probablemente unidas por ello en el legado.
-- **CompaniesCompany** ↔ **EmergenciesEmergency** comparten `fullname`, `phone` — probablemente unidas por ello en el legado.
-- **CompaniesCategory** ↔ **CompaniesIncident** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesCategory** ↔ **CompaniesExcelconfig** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesCategory** ↔ **PecsPage** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesCategory** ↔ **PecsMenu** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesCategory** ↔ **ZonesContact** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesCategory** ↔ **EmergenciesEmergency** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesCategory** ↔ **CompaniesCompanyEmergenciesAllowed** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesCategory** ↔ **CompaniesCompanyExtraZones** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesCategory** ↔ **CompaniesCompanyExtraPoints** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesCategory** ↔ **CompaniesCompanyExtraLines** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesCategory** ↔ **UsersUserCompanies** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesIncident** ↔ **CompaniesExcelconfig** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesIncident** ↔ **NotificationsNotification** comparten `title` — probablemente unidas por ello en el legado.
-- **CompaniesIncident** ↔ **PecsPage** comparten `title`, `companyId`, `image` — probablemente unidas por ello en el legado.
-- **CompaniesIncident** ↔ **PecsMenu** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesIncident** ↔ **PecsMenuitem** comparten `title`, `link` — probablemente unidas por ello en el legado.
-- **CompaniesIncident** ↔ **UsersNote** comparten `title` — probablemente unidas por ello en el legado.
-- **CompaniesIncident** ↔ **ZonesContact** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesIncident** ↔ **EmergenciesImage** comparten `image` — probablemente unidas por ello en el legado.
-- **CompaniesIncident** ↔ **EmergenciesEmergency** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesIncident** ↔ **CompaniesCompanyEmergenciesAllowed** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesIncident** ↔ **CompaniesCompanyExtraZones** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesIncident** ↔ **CompaniesCompanyExtraPoints** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesIncident** ↔ **CompaniesCompanyExtraLines** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesIncident** ↔ **Notifications2Notification** comparten `title` — probablemente unidas por ello en el legado.
-- **CompaniesIncident** ↔ **UsersUserCompanies** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesExcelconfig** ↔ **PecsPage** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesExcelconfig** ↔ **PecsMenu** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesExcelconfig** ↔ **ZonesContact** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesExcelconfig** ↔ **EmergenciesEmergency** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesExcelconfig** ↔ **CompaniesCompanyEmergenciesAllowed** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesExcelconfig** ↔ **CompaniesCompanyExtraZones** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesExcelconfig** ↔ **CompaniesCompanyExtraPoints** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesExcelconfig** ↔ **CompaniesCompanyExtraLines** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesExcelconfig** ↔ **UsersUserCompanies** comparten `companyId` — probablemente unidas por ello en el legado.
-- **NotificationsNotificationlog** ↔ **NotificationsNotificationRecipients** comparten `notificationId` — probablemente unidas por ello en el legado.
-- **NotificationsNotificationlog** ↔ **Notifications2Notificationlog** comparten `timestamp`, `message`, `notificationId` — probablemente unidas por ello en el legado.
-- **NotificationsNotificationlog** ↔ **Notifications2NotificationRecipients** comparten `notificationId` — probablemente unidas por ello en el legado.
-- **NotificationsNotification** ↔ **PecsPage** comparten `title` — probablemente unidas por ello en el legado.
-- **NotificationsNotification** ↔ **PecsMenuitem** comparten `title` — probablemente unidas por ello en el legado.
-- **NotificationsNotification** ↔ **UsersNote** comparten `title` — probablemente unidas por ello en el legado.
-- **NotificationsNotification** ↔ **Notifications2Notification** comparten `title`, `sendToAll` — probablemente unidas por ello en el legado.
-- **PecsPage** ↔ **PecsMenu** comparten `companyId` — probablemente unidas por ello en el legado.
-- **PecsPage** ↔ **PecsMenuitem** comparten `title`, `published`, `video` — probablemente unidas por ello en el legado.
-- **PecsPage** ↔ **UsersUser** comparten `created` — probablemente unidas por ello en el legado.
-- **PecsPage** ↔ **UsersNote** comparten `title` — probablemente unidas por ello en el legado.
-- **PecsPage** ↔ **ZonesContact** comparten `companyId` — probablemente unidas por ello en el legado.
-- **PecsPage** ↔ **EmergenciesImage** comparten `image` — probablemente unidas por ello en el legado.
-- **PecsPage** ↔ **EmergenciesEmergency** comparten `companyId` — probablemente unidas por ello en el legado.
-- **PecsPage** ↔ **CompaniesCompanyEmergenciesAllowed** comparten `companyId` — probablemente unidas por ello en el legado.
-- **PecsPage** ↔ **CompaniesCompanyExtraZones** comparten `companyId` — probablemente unidas por ello en el legado.
-- **PecsPage** ↔ **CompaniesCompanyExtraPoints** comparten `companyId` — probablemente unidas por ello en el legado.
-- **PecsPage** ↔ **CompaniesCompanyExtraLines** comparten `companyId` — probablemente unidas por ello en el legado.
-- **PecsPage** ↔ **Notifications2Notification** comparten `title` — probablemente unidas por ello en el legado.
-- **PecsPage** ↔ **UsersUserCompanies** comparten `companyId` — probablemente unidas por ello en el legado.
-- **PecsMenu** ↔ **ZonesContact** comparten `companyId` — probablemente unidas por ello en el legado.
-- **PecsMenu** ↔ **EmergenciesEmergency** comparten `companyId` — probablemente unidas por ello en el legado.
-- **PecsMenu** ↔ **CompaniesCompanyEmergenciesAllowed** comparten `companyId` — probablemente unidas por ello en el legado.
-- **PecsMenu** ↔ **CompaniesCompanyExtraZones** comparten `companyId` — probablemente unidas por ello en el legado.
-- **PecsMenu** ↔ **CompaniesCompanyExtraPoints** comparten `companyId` — probablemente unidas por ello en el legado.
-- **PecsMenu** ↔ **CompaniesCompanyExtraLines** comparten `companyId` — probablemente unidas por ello en el legado.
-- **PecsMenu** ↔ **UsersUserCompanies** comparten `companyId` — probablemente unidas por ello en el legado.
-- **PecsMenuitem** ↔ **UsersNote** comparten `title` — probablemente unidas por ello en el legado.
-- **PecsMenuitem** ↔ **Notifications2Notification** comparten `title` — probablemente unidas por ello en el legado.
-- **Notifications2Device** ↔ **UsersNote** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **Notifications2Device** ↔ **ZonesContact** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **Notifications2Device** ↔ **EmergenciesImage** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **Notifications2Device** ↔ **EmergenciesEmergency** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **Notifications2Device** ↔ **ActivitiesTask** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **UsersUser** ↔ **ZonesContact** comparten `firstName`, `lastName`, `email`, `isActive` — probablemente unidas por ello en el legado.
-- **UsersNote** ↔ **ZonesContact** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **UsersNote** ↔ **EmergenciesImage** comparten `registerDate`, `userCreatedId` — probablemente unidas por ello en el legado.
-- **UsersNote** ↔ **EmergenciesEmergency** comparten `registerDate`, `userCreatedId` — probablemente unidas por ello en el legado.
-- **UsersNote** ↔ **ActivitiesTask** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **UsersNote** ↔ **Notifications2Notification** comparten `title`, `body` — probablemente unidas por ello en el legado.
-- **ZonesContact** ↔ **EmergenciesImage** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **ZonesContact** ↔ **EmergenciesEmergency** comparten `companyId`, `userCreatedId`, `phone` — probablemente unidas por ello en el legado.
-- **ZonesContact** ↔ **ActivitiesTask** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **ZonesContact** ↔ **CompaniesCompanyEmergenciesAllowed** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ZonesContact** ↔ **CompaniesCompanyExtraZones** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ZonesContact** ↔ **CompaniesCompanyExtraPoints** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ZonesContact** ↔ **CompaniesCompanyExtraLines** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ZonesContact** ↔ **UsersUserCompanies** comparten `companyId` — probablemente unidas por ello en el legado.
-- **EmergenciesImage** ↔ **EmergenciesEmergency** comparten `registerDate`, `userCreatedId` — probablemente unidas por ello en el legado.
-- **EmergenciesImage** ↔ **ActivitiesTask** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **EmergenciesEmergency** ↔ **ActivitiesTask** comparten `userCreatedId` — probablemente unidas por ello en el legado.
-- **EmergenciesEmergency** ↔ **CompaniesCompanyEmergenciesAllowed** comparten `companyId` — probablemente unidas por ello en el legado.
-- **EmergenciesEmergency** ↔ **CompaniesCompanyExtraZones** comparten `companyId` — probablemente unidas por ello en el legado.
-- **EmergenciesEmergency** ↔ **CompaniesCompanyExtraPoints** comparten `companyId` — probablemente unidas por ello en el legado.
-- **EmergenciesEmergency** ↔ **CompaniesCompanyExtraLines** comparten `companyId` — probablemente unidas por ello en el legado.
-- **EmergenciesEmergency** ↔ **UsersUserCompanies** comparten `companyId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivitylistAssignedTo** ↔ **ActivitiesActivityAssignedTo** comparten `userId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivitylistAssignedTo** ↔ **NotificationsNotificationRecipients** comparten `userId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivitylistAssignedTo** ↔ **Notifications2NotificationRecipients** comparten `userId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivitylistAssignedTo** ↔ **UsersUserCompanies** comparten `userId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivityAssignedTo** ↔ **ActivitiesTask** comparten `activityId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivityAssignedTo** ↔ **NotificationsNotificationRecipients** comparten `userId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivityAssignedTo** ↔ **Notifications2NotificationRecipients** comparten `userId` — probablemente unidas por ello en el legado.
-- **ActivitiesActivityAssignedTo** ↔ **UsersUserCompanies** comparten `userId` — probablemente unidas por ello en el legado.
-- **CompaniesCompanyEmergenciesAllowed** ↔ **CompaniesCompanyExtraZones** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesCompanyEmergenciesAllowed** ↔ **CompaniesCompanyExtraPoints** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesCompanyEmergenciesAllowed** ↔ **CompaniesCompanyExtraLines** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesCompanyEmergenciesAllowed** ↔ **CompaniesIncidentEmergencyTypes** comparten `emergencytypesId` — probablemente unidas por ello en el legado.
-- **CompaniesCompanyEmergenciesAllowed** ↔ **UsersUserCompanies** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesCompanyExtraZones** ↔ **CompaniesCompanyExtraPoints** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesCompanyExtraZones** ↔ **CompaniesCompanyExtraLines** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesCompanyExtraZones** ↔ **CompaniesCategoryZones** comparten `zonemapId` — probablemente unidas por ello en el legado.
-- **CompaniesCompanyExtraZones** ↔ **UsersUserCompanies** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesCompanyExtraPoints** ↔ **CompaniesCompanyExtraLines** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesCompanyExtraPoints** ↔ **UsersUserCompanies** comparten `companyId` — probablemente unidas por ello en el legado.
-- **CompaniesCompanyExtraLines** ↔ **UsersUserCompanies** comparten `companyId` — probablemente unidas por ello en el legado.
-- **NotificationsNotificationRecipients** ↔ **Notifications2Notificationlog** comparten `notificationId` — probablemente unidas por ello en el legado.
-- **NotificationsNotificationRecipients** ↔ **Notifications2NotificationRecipients** comparten `notificationId`, `userId` — probablemente unidas por ello en el legado.
-- **NotificationsNotificationRecipients** ↔ **UsersUserCompanies** comparten `userId` — probablemente unidas por ello en el legado.
-- **Notifications2Notificationlog** ↔ **Notifications2NotificationRecipients** comparten `notificationId` — probablemente unidas por ello en el legado.
-- **Notifications2NotificationRecipients** ↔ **UsersUserCompanies** comparten `userId` — probablemente unidas por ello en el legado.
+| `input` | `Input` | `maxLength` del campo cuando la change lo indica |
+| `textarea` | `Textarea` | — |
+| `textarea (JSON)` | `Textarea` monoespaciado | valida JSON al salir del campo |
+| `select` | `Select` | opciones fijas de la change (choices del legado), muestra el rótulo, guarda el valor |
+| `lookup` | `Popover` + `Command` (combobox) | busca por `q` en `GET /api/<e>`, muestra el nombre del registro (`__str__` del legado), nunca el id; vacío permitido si el campo es opcional |
+| `multiselect …` | `Popover` + `Command` con casillas y `Badge` por elegido | mismo origen que `lookup`; envía la lista de ids |
+| `toggle` / `switch` | `Switch` | — |
+| `date` | `DateField`: `Input` con máscara `DD/MM/YYYY` + `Popover` con `Calendar` | ver locale |
+| `date-time` | `DateTimeField`: fecha como `date` + `Input` de hora `HH:mm` | huso America/Bogota |
+| `file` / `file múltiple` | `Input type="file"` (con `multiple`) | envío `multipart/form-data` |
+| `read-only` | texto en `ReadonlyField` (etiqueta + valor) | nunca editable |
+
+Una change que necesite otro componente lo compone con shadcn y lo añade a esta tabla en su propio
+`design.md`; nunca una segunda biblioteca de UI.
+
+### Locale y formatos (D-08)
+
+- Locale `es-MX` (diretiva del autor) con huso `America/Bogota` (fato del legado). Todo formateo pasa
+  por `lib/format.ts`; nunca `toLocaleString` suelto.
+- `formatDate(value)`: campos solo-fecha (`DateTime` guardado a medianoche UTC) → `DD/MM/YYYY`
+  formateado **en UTC**, para no mostrar el día anterior.
+- `formatDateTime(value)`: instantes → `DD/MM/YYYY HH:mm` (24 h) en `America/Bogota`.
+- `formatNumber(n)`: separadores de `es-MX` (`1,234.5`).
+- `formatMoney(n)`: `COL` + espacio + número con dos decimales y separadores de `es-MX`
+  (`COL 1,234.50`). Ningún campo monetario del legado se conoce hoy; queda disponible.
+- `parseDateInput("DD/MM/YYYY")` → fecha UTC a medianoche o error "Fecha inválida. Use DD/MM/YYYY.";
+  `parseDateTimeInput("DD/MM/YYYY", "HH:mm")` → instante interpretado en `America/Bogota`.
+- `DateField` aplica la máscara `DD/MM/YYYY` mientras se escribe (solo dígitos, barras automáticas,
+  máximo 10 caracteres) y abre el `Calendar` con `locale es` de `date-fns`.
+- Sin máscaras de documento, teléfono o código postal y sin servicios de dirección (ViaCEP/IBGE): el
+  legado no los tiene (A-001-03). Los límites de tamaño son el `maxLength` de cada change.
+
+### Geometría (D-07)
+
+- Columnas de geometría: `String` con GeoJSON (`Geometry`, no `Feature`), coordenadas `[lon, lat]` en
+  SRID 4326. Nunca se escriben a mano en un formulario: se muestran en el mapa y entran por la
+  importación (039).
+- `lib/geo.ts` (dependencia `@turf/turf`): `parseGeometry(text, kinds)` (valida tipo `Point`,
+  `MultiPolygon`, `MultiLineString` u otros que se pidan y que las coordenadas estén en rango),
+  `pointInGeometry(lon, lat, geometry)`, `distanceToGeometryMeters(lon, lat, geometry)`,
+  `centroid(geometry)` → `{lon, lat}`. Sin índice espacial; las changes filtran por empresa antes de
+  calcular.
+
+### Configuración por entorno
+
+- `lib/env.ts` valida con `zod` al arrancar y falla con el nombre de la variable que falta.
+- `.env.example` de la 001 (cada change añade las suyas, con comentario):
+
+```dotenv
+# Base de datos sqlite (ruta del archivo)
+DATABASE_URL="file:./data/fauna.db"
+# Origen público de la app; usado por la guarda de escritura y para montar URLs absolutas
+APP_BASE_URL="http://localhost:3000"
+# Puerto HTTP
+PORT=3000
+```
+
+- Ningún secreto en el código ni en archivos versionados; `.env` en `.gitignore`.
+- `Dockerfile` (multi-etapa, `node:lts-slim`, `npm ci`, `prisma generate`, `next build`, salida
+  `standalone`) y `docker-compose.yml` con un solo servicio `app`, puerto `${PORT:-3000}`, `env_file:
+  .env` y volumen nombrado `fauna-data` montado en `/app/data` (D-23). El arranque ejecuta
+  `prisma migrate deploy` y luego el servidor. La 034 completa volumen de uploads y endurecimiento.
 
 ## Risks / Trade-offs
 
-- [Stack distinto del elegido] → `design.md` y `config.yaml` son la referencia; el agente no cambia el stack.
-- [Schema inventado para un campo a confirmar] → cada change lista sus campos a confirmar; sin columna confirmada, sin columna.
+- [Sin índice espacial] → búsquedas por radio recorren las geometrías de la empresa; aceptable en el
+  volumen del legado (D-07).
+- [es-MX en vez de es-CO del legado] → mismo formato de fecha; sin campos monetarios conocidos (D-08).
+- [Tamaño de página 100] → listas largas en móvil; la tabla desplaza dentro de sí misma (D-001-02).
+- [Prisma sin modelos en la 001] → `prisma generate` avisa de que no hay modelos; es esperado hasta la
+  035.

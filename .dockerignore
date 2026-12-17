@@ -1,0 +1,14 @@
+.git
+node_modules
+.next
+generated
+data
+tests
+test-results
+playwright-report
+orquestracao
+openspec
+.env
+.env.*
+!.env.example
+*.md

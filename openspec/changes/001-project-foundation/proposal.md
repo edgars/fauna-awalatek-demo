@@ -1,64 +1,69 @@
 # Fundación del proyecto — Fauna 2.0
 
+Depende de: — (primera change; corre sola).
+
 ## Why
 
-El sistema legado se reconstruirá en un stack moderno. Antes de cualquier entidad, el
-repositorio necesita el scaffold, las convenciones de API y UI que todas las changes siguientes
-asumen y las tablas de referencia que las pantallas usan como dropdown. Esta change existe para
-que las changes de entidad sean solo dominio.
+El sistema legado (Django "Chilasi") se reconstruirá en el stack del canvas de RNC. Antes de cualquier
+entidad, el repositorio necesita el scaffold, el layout común y las convenciones de API, de UI, de
+formato y de geometría que todas las changes siguientes asumen. Esta change existe para que las changes
+de entidad sean solo dominio.
 
 ## What Changes
 
-- Scaffold del frontend (nextjs + shadcn/ui) y del backend (nextjs) con prisma, en la estructura de `design.md`.
-- Base de datos sqlite: migraciones versionadas, una por change.
-- Convenciones: REST en `/api/<entidad>`, paginación, contrato de error de validación.
-- Navegación principal listando cada entidad gestionada.
-- Tablas de referencia (`activities_activitylist_assigned_to`, `activities_activity_assigned_to`, `activities_task`, `companies_company_emergencies_allowed`, `companies_company_extra_zones`, `companies_company_extra_points`, `companies_company_extra_lines`, `companies_category_zones`, `companies_incident_emergency_types`, `companies_excelcolumnconfig`, `notifications_notification_recipients`, `notifications2_notificationlog`, `notifications2_notification`, `notifications2_notification_recipients`, `users_user_companies`, `emergencies_multiimage`) con API de solo lectura — sin pantalla de edición.
-- Variables de entorno documentadas en `.env.example`.
-- Locale es-MX: fechas `DD/MM/YYYY`, símbolo de moneda `COL`; máscaras de entrada y servicios de dirección según `design.md` § Máscaras de campo y servicios.
+- Scaffold de una sola aplicación Next.js (pantallas y API en el mismo proceso) con shadcn/ui y Prisma
+  sobre sqlite, en la estructura de `design.md`.
+- Base de datos sqlite con migraciones versionadas de Prisma aplicadas al arrancar; esta change no crea
+  ninguna tabla de dominio (cada change crea las suyas).
+- Layout común (`app-shell`): barra lateral agrupada con la marca, migas de pan, título de la página con
+  una acción principal a la derecha, y los componentes compartidos de lista, formulario y estados
+  (cargando, vacío, error, sin permiso). Registro de navegación donde cada change añade su ítem; los
+  grupos y el orden siguen el menú del legado (D-06).
+- Convenciones de la API web: `/api/<modulo>_<entidad>` con lista paginada, alta, consulta, edición
+  parcial (`PATCH`, D-001-01) y baja solo donde la change lo declare; error de validación `400` con la
+  forma del legado (`{"<campo>": ["<mensaje>"]}`); escritura solo con `Origin` propio y el tipo de
+  contenido correcto.
+- Mapa de los componentes genéricos de los `design.md` (`input`, `lookup`, `toggle`, `date`, …) a
+  shadcn/ui.
+- Configuración por entorno documentada en `.env.example`; `Dockerfile` y `docker-compose.yml` mínimos
+  con un solo servicio `app` y volumen para el sqlite (D-23).
+- Locale es-MX (diretiva del autor): fechas `DD/MM/YYYY`, fecha-hora `DD/MM/YYYY HH:mm` en el huso
+  America/Bogota (D-08), moneda `COL`; formateadores y campo de fecha compartidos.
+- Geometría como GeoJSON en texto (SRID 4326) y módulo `lib/geo` con `@turf/turf` para
+  punto-en-polígono, distancia en metros y centroide (D-07).
 
 ## Capabilities
 
 ### New Capabilities
 
-- `app-shell`: navegación, convenciones de API, configuración y datos de referencia
-- `locale-and-formats`: locale, formatos de fecha y moneda, máscaras de entrada y los servicios de dirección que usan los formularios
+- `app-shell`: layout y navegación, convenciones de API y de componentes, configuración por entorno y
+  geometría compartida.
+- `locale-and-formats`: locale, huso horario, formatos de fecha, fecha-hora, número y moneda, y el campo
+  de fecha que usan los formularios.
 
 ### Modified Capabilities
 
 _none_
 
+## Out of scope
+
+- Ninguna tabla, pantalla ni regla de negocio de dominio: llegan con las changes de entidad. Las tablas
+  M2M y entidades que el paquete ponía aquí como "de referencia" van a la change dueña (A-09).
+- Login, sesión, guardas y JWT: 035-auth-and-access (D-04, D-05). La 001 deja el estado "sin permiso" y
+  los grupos de rutas donde la 035 pone las guardas.
+- Empresa activa, selector de empresa y colores/logo de la empresa en la barra lateral: 036 (A-08).
+- Ítems de menú concretos (Dashboard, Geovisor, "{event_name}s", Registrar, Salir y los catastros de
+  "Administración"): cada uno lo añade la change que crea la pantalla.
+- "Reportes", "Products", "Configuración" y "Perfil" del menú legado: eran marcadores ocultos o enlaces
+  `#` sin pantalla; no se crean.
+- Máscaras de documento o código postal y servicios de dirección (ViaCEP, IBGE): el legado no tiene
+  ningún campo de ese tipo.
+- Despliegue de producción: 034-deployment.
+- Las reglas que el paquete listaba como "Pendientes — reglas sin lugar" están en sus changes dueñas
+  (A-03): 013, 015, 017, 023, 028, 030, 033, 035, 038, 044.
+
 ## Impact
 
 - Repositorio nuevo; ningún código existe antes de esta change.
-- Toda change siguiente depende de las convenciones fijadas aquí.
-
-## Pendientes — reglas sin lugar en este build
-
-Reglas extraídas del legado que no nombran tabla, modelo ni columna de este build. Cada una indica el motivo. Quedan registradas para decisión de producto; ningún change las implementa.
-
-- `RK-92b568055324` Invalid credentials — el modelo `serializers` no está en este build
-- `RK-d86c9b8f4409` Account is not active yet. — el modelo `serializers` no está en este build
-- `RK-cadf2748d6bb` Invalid operation — el modelo `serializers` no está en este build
-- `RK-5981af974822` Passwords don't match. — el modelo `serializers` no está en este build
-- `RK-d4ed04e09be7` Verification link has expired — el modelo `serializers` no está en este build
-- `RK-e67e9b592d44` Invalid token — el modelo `serializers` no está en este build
-- `RK-b4230d8bfe1d` Invalid token — el modelo `serializers` no está en este build
-- `RK-039f74535fdb` Un proyecto no puede pertenecer a un cliente y a una compañía al mismo tiempo. — el modelo `models` no está en este build
-- `RK-d559973ea438` Un proyecto debe pertenecer a un cliente o a una compañía. — el modelo `models` no está en este build
-- `RK-2b01ba833c67` Store old values (before save of Tarea) — el modelo `models` no está en este build
-- `RK-191d17fe1aa3` Log changes (after save of Tarea) — el modelo `models` no está en este build
-- `RK-986c9c7f8e97` Slug must be unique — el modelo `models` no está en este build
-- `RK-7e6fa25fe9b9` Slug is derived on save when NOT slug — el modelo `models` no está en este build
-- `RK-19f5f47ab7fa`, `RK-2dea2db73161` Update company timestamp (after save of any record) — el modelo `models` no está en este build
-- `RK-f18cbc2a94e7`, `RK-0d3dbce2d83f` Send push to recipients first time (after relation change of any record) — el modelo `models` no está en este build
-- `RK-41e4971eabe4` Correo Electrónico must be unique — el modelo `models` no está en este build
-- `RK-523ee63a032a` Notify user assigned to company (after relation change of any record) — el modelo `signals` no está en este build
-- `RK-44f00407de5a` No tienes acceso a esta sección. — el modelo `views` no está en este build
-- `RK-ec0f561f4dbd` Usuario o contraseña inválidos. — el modelo `views` no está en este build
-- `RK-7027b13485ca` The combination name must be unique — el modelo `models` no está en este build
-- `RK-3ebeb972384f` Corredor Vial is required when company — el modelo `forms` no está en este build
-- `RK-e94bd5dbd6d7` Zona del Incidente is required when company — el modelo `forms` no está en este build
-- `RK-290699b827e7` Latitud y longitud son obligatorias. — el modelo `serializers` no está en este build
-- `RK-1076a72b3148` La compañía es obligatoria. — el modelo `serializers` no está en este build
-- `RK-4849c09b7399` La emergencia está fuera de la zona de cobertura de la compañía. — el modelo `serializers` no está en este build
+- Toda change siguiente reutiliza el layout, el registro de navegación, el contrato de API, el mapa de
+  componentes, los formateadores y `lib/geo` fijados aquí.

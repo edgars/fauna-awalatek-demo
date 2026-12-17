@@ -1,0 +1,12 @@
+// Fauna 2.0 — esquema Prisma (sqlite).
+// La 001 no crea ningún modelo: cada change de entidad añade los suyos y su migración
+// (`npx prisma migrate dev --name <NNN>_<descripcion>`). Geometrías como GeoJSON en texto (D-07).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}

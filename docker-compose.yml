@@ -1,0 +1,16 @@
+# Fauna 2.0 — un único servicio `app` con el sqlite en el volumen `fauna-data` (D-23).
+# La 034 completa el volumen de uploads y el endurecimiento de producción.
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      PORT: ${PORT:-3000}
+    ports:
+      - "${PORT:-3000}:${PORT:-3000}"
+    volumes:
+      - fauna-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  fauna-data:

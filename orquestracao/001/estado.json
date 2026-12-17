@@ -1,0 +1,55 @@
+{
+  "change": "001-project-foundation",
+  "branch": "change/001",
+  "etapa": "verificar",
+  "situacao": "pronta",
+  "tentativas": 3,
+  "commitInicial": "77096c3",
+  "historico": [
+    {
+      "etapa": "preparar",
+      "data": "2026-12-17",
+      "situacao": "iniciada",
+      "commit": "77096c3"
+    },
+    {
+      "etapa": "preparar",
+      "data": "2026-12-17",
+      "situacao": "concluida",
+      "validacao": "openspec validate 001-project-foundation --strict: valid"
+    },
+    {
+      "etapa": "implementar",
+      "data": "2026-12-17",
+      "situacao": "concluida",
+      "tentativa": 1,
+      "verificacao": "npm test 44/44; npm run test:e2e 6 passed, 2 skipped por projeto; typecheck, lint e build verdes; docker compose up --build → GET /api/health 200; openspec validate 001-project-foundation --strict: valid",
+      "relatorio": "orquestracao/001/relatorio.md"
+    },
+    {
+      "etapa": "implementar",
+      "data": "2026-12-17",
+      "situacao": "concluida",
+      "tentativa": 2,
+      "corrige": "orquestracao/001/revisao.md (itens 1-3)",
+      "verificacao": "npm test 47/47; npm run test:e2e 7 passed, 3 skipped por projeto; typecheck e lint verdes; build verde (webServer do e2e); docker compose: base válida health 200, base inacessível health 503 e / 503; openspec validate --strict: valid",
+      "relatorio": "orquestracao/001/relatorio.md"
+    },
+    {
+      "etapa": "implementar",
+      "data": "2026-12-17",
+      "situacao": "concluida",
+      "tentativa": 3,
+      "corrige": "orquestracao/001/revisao.md (revisão 2, itens 1-2)",
+      "verificacao": "npm test 49/49; npm run test:e2e 8 passed, 4 skipped por projeto (inclui build); typecheck e lint verdes; openspec validate --strict: valid; Docker não refeito nesta tentativa",
+      "relatorio": "orquestracao/001/relatorio.md"
+    },
+    {
+      "etapa": "verificar",
+      "data": "2026-12-17",
+      "situacao": "pronta",
+      "verificacao": "npm ci, npm test 49/49, typecheck, lint, openspec validate --strict, test:e2e 8 passed/4 skipped por perfil, smoke com banco descartável; Docker nao verificado",
+      "relatorio": "orquestracao/001/verificacao.md"
+    }
+  ]
+}
