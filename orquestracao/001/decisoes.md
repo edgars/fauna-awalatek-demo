@@ -71,6 +71,24 @@ Etapa Preparar, 2026-12-17, branch `change/001` a partir de `build/volund` (7709
 - Evidência: `main/urls.py` (`path('', dashboard)`, `geo-viewer/`); 042 e 043 usam essas rotas.
 - Correção: a 001 entrega `/` como "Inicio" provisório que a 042 substitui; hrefs previstos no registro de navegação: `/`, `/geo-viewer/`, `/emergencies/`.
 
+### A-001-10 — `form` saiu do registro do shadcn; o substituto é `field`
+- Tipo: dependência · Impacto: baixo · Etapa: Implementar, 2026-12-17
+- Evidência: `npx shadcn@latest add form` (shadcn 4.24.1, estilo `base-nova`) termina sem criar arquivo; `npx shadcn@latest docs form` → "No documentation links available for form"; `shadcn view field` existe e é o componente de formulário atual.
+- Pacote: task 1.2 lista `form`.
+- Correção: `components/ui/field.tsx` (`Field`, `FieldLabel`, `FieldError`…) no lugar de `form`; o formulário base (`components/form/entity-form.tsx`) controla valores, erros e envio sem `react-hook-form`.
+
+### A-001-11 — Versão estável do Prisma é a 7.10.1, com config e adaptador de driver
+- Tipo: dependência · Impacto: baixo · Etapa: Implementar, 2026-12-17
+- Evidência: `npm view prisma dist-tags` → `latest: 8.0.0-rc.45` (pré-lançamento), `prev: 7.10.1` (última estável); `prisma init` da 7.10.1 gera `prisma.config.ts` e o gerador `prisma-client`; a referência de sqlite da 7 exige `@prisma/adapter-better-sqlite3`.
+- Pacote: design já previa "si la versión estable exige adaptador de driver o `prisma.config.ts`, se usa lo que su documentación indique".
+- Correção: `prisma@7.10.1`, `@prisma/client@7.10.1`, `@prisma/adapter-better-sqlite3@7.10.1`; `prisma.config.ts` lê `DATABASE_URL`; cliente gerado em `generated/prisma` (fora do git, gerado no `postinstall` e no build). `DATABASE_URL` não muda.
+
+### A-001-12 — Fontes do sistema em vez de fontes baixadas no build
+- Tipo: dependência · Impacto: baixo · Etapa: Implementar, 2026-12-17
+- Evidência: o scaffold do Next 16.5.3 usa `next/font/google` (Geist), que baixa as fontes da internet no `next build` e no build da imagem Docker.
+- Pacote: design cita "fuentes" no `app/layout.tsx` sem dizer quais; o legado não define fonte própria além do tema.
+- Correção: `--font-sans`/`--font-mono` com a pilha de fontes do sistema em `app/globals.css`; o build não depende de rede para fontes.
+
 ## Decisões
 
 ### D-001-01 — Edição manda só o que mudou, por PATCH
