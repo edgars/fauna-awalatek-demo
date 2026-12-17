@@ -2,7 +2,7 @@ import { withApi } from "@/lib/api/handler";
 import { getDb } from "@/lib/db";
 import { z } from "@/lib/zod";
 import { readBody } from "@/lib/auth/body";
-import { blacklist, InvalidTokenError, issueTokens, tokenNotValidResponse, verifyRefresh } from "@/lib/auth/jwt";
+import { InvalidTokenError, rotateRefresh, tokenNotValidResponse, verifyRefresh } from "@/lib/auth/jwt";
 
 // POST /api/main/refresh/ — TokenRefreshView con ROTATE_REFRESH_TOKENS y BLACKLIST_AFTER_ROTATION
 // (A-035-03): {refresh} → 200 {access, refresh}; el usado pasa a la blacklist; inválido,
@@ -18,8 +18,8 @@ export const POST = withApi(
       const claims = await verifyRefresh(refresh, db);
       const user = await db.usersUser.findUnique({ where: { id: claims.user_id } });
       if (!user || !user.isActive) throw new InvalidTokenError("user");
-      await blacklist(claims.jti, db);
-      const tokens = await issueTokens(user, db);
+      // Blacklist del usado + registro del nuevo en una sola transacción de un solo uso.
+      const tokens = await rotateRefresh(claims, user, db);
       return Response.json({ access: tokens.access, refresh: tokens.refresh });
     } catch (error) {
       if (error instanceof InvalidTokenError) return tokenNotValidResponse();

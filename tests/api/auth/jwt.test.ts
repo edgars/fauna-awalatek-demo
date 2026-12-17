@@ -57,11 +57,16 @@ describe("Requirement: Obtener tokens JWT", () => {
     const tokens = await tokensFor(user.email);
     expect(Object.keys(tokens).sort()).toEqual(["access", "refresh"]);
     const claims = decodeJwt(tokens.access);
-    expect(claims).toMatchObject({
-      token_type: "access",
-      user_id: user.id,
-      user: { id: user.id, username: user.username, first_name: "Luis", last_name: "Pérez", email: user.email },
+    expect(claims).toMatchObject({ token_type: "access", user_id: user.id });
+    // Claim `user` exacta (UserTokenSerializer del legado), sin campos de más.
+    expect(claims.user).toEqual({
+      id: user.id,
+      username: user.username,
+      first_name: "Luis",
+      last_name: "Pérez",
+      email: user.email,
     });
+    expect(Object.keys(claims).sort()).toEqual(["exp", "iat", "jti", "token_type", "user", "user_id"]);
     expect(claims.exp! - claims.iat!).toBe(300);
     expect(typeof claims.jti).toBe("string");
     const refreshClaims = decodeJwt(tokens.refresh);
@@ -197,6 +202,18 @@ describe("Requirement: Logout móvil con blacklist", () => {
     const user = await makeUser();
     const tokens = await tokensFor(user.email);
     const response = await logout(jsonRequest(`${BASE}/api/main/logout/`, { refresh_token: tokens.refresh }));
+    expect(response.status).toBe(401);
+    expect(await verifyRefresh(tokens.refresh)).toBeTruthy();
+  });
+
+  it("Scenario: Logout sin Bearer (con cookie de sesión web válida)", async () => {
+    // Revisión 1, ítem 1: el legado solo autentica por JWT; la cookie web no sirve aquí.
+    const user = await makeCompanyAdmin();
+    const tokens = await tokensFor(user.email);
+    const { token } = await createSession(user.id);
+    const response = await logout(
+      jsonRequest(`${BASE}/api/main/logout/`, { refresh_token: tokens.refresh }, { cookie: `${SESSION_COOKIE}=${token}` }),
+    );
     expect(response.status).toBe(401);
     expect(await verifyRefresh(tokens.refresh)).toBeTruthy();
   });

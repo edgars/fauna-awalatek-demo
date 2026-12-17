@@ -1,4 +1,36 @@
-# Relatório — Implementar 035-auth-and-access (tentativa 1)
+# Relatório — Implementar 035-auth-and-access (tentativa 2)
+
+Data: 2026-12-17 · Branch: `change/035` · Corrige `orquestracao/035/revisao.md` (revisão 1, `2f84c34`).
+
+## Itens da reprovação
+
+| Item | Correção | Teste que falhava antes |
+|---|---|---|
+| 1. Logout móvel aceitava cookie de sessão web sem Bearer | Nova guarda `requireBearerUser` em `lib/auth/guards.ts` (só `Authorization: Bearer`, como o JWT exclusivo do legado); `app/api/main/logout/route.ts` usa ela. `requireApiUser` continua aceitando cookie ou Bearer para as outras APIs. | `tests/api/auth/jwt.test.ts` › "Scenario: Logout sin Bearer (con cookie de sesión web válida)": antes 200, agora 401 e o refresh segue válido |
+| 2. Rotação do refresh sem uso único e sem atomicidade | `rotateRefresh` em `lib/auth/jwt.ts`: numa só transação, `updateMany` com `blacklistedAt: null` exige `count === 1` (senão 452) e registra o refresh novo; falha no registro desfaz a blacklist. `app/api/main/refresh/route.ts` usa ela. | `tests/api/auth/refresh-rotation.test.ts` › "si falla el registro del refresh nuevo, el anterior sigue valiendo": antes 452, agora 200. Também: "dos rotaciones del mismo refresh ya verificado: solo una emite par" e "Scenario: Refresh reutilizado (dos peticiones simultáneas)" (200, 452, 452 e um só refresh novo registrado) |
+
+Observação não bloqueante da revisão também atendida: o teste "Login móvil correcto" agora confere a claim `user` exata e a lista completa de claims do access.
+
+Sobre a D-035-03: o registro foi feito no `decisoes.md` antes do código, mas os dois entraram no mesmo commit (`f2e3440`); o histórico não tem como provar a ordem. Nada a refazer.
+
+## Executado
+
+| Comando | Resultado |
+|---|---|
+| `npx vitest run` | 14 arquivos, **101/101** |
+| `npx playwright test` (build de produção, 1366 e 390 px) | **27 passed**, 5 skipped (por viewport) |
+| `npm run typecheck` | ok |
+| `npx eslint` | ok |
+| `openspec validate 035-auth-and-access --strict` | valid |
+
+## Não executado / não verificado
+
+- `getRule` pelo MCP nesta etapa: não chamado (a revisão 1 conferiu as quatro RK no legado); task 6.2 segue como na tentativa 1.
+- Demais pendências da tentativa 1 sem mudança: texto em espanhol das mensagens da biblioteca (D-035-01), formato real do app (D-035-02), `create-superuser` na imagem Docker (034).
+
+---
+
+## Tentativa 1
 
 Data: 2026-12-17 · Branch: `change/035` · Base: `4acb5bb` (Preparar). Primeira implementação, sem reprovação anterior.
 

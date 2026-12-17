@@ -61,14 +61,49 @@ async function sign(type: "access" | "refresh", user: UsersUser, ttl: number, no
   return { token, jti, exp };
 }
 
-/** Emite access + refresh y registra el refresh en `auth_refresh_token`. */
-export async function issueTokens(user: UsersUser, db: PrismaClient = getDb(), now = Date.now()): Promise<TokenPair> {
+type RefreshStore = Pick<PrismaClient, "authRefreshToken">;
+
+async function signPair(user: UsersUser, now: number) {
   const env = authEnv();
   const access = await sign("access", user, env.JWT_ACCESS_TTL, now);
   const refresh = await sign("refresh", user, env.JWT_REFRESH_TTL, now);
-  await db.authRefreshToken.deleteMany({ where: { userId: user.id, expiresAt: { lte: new Date(now) } } });
-  await db.authRefreshToken.create({
+  return { access, refresh };
+}
+
+async function registerRefresh(store: RefreshStore, user: UsersUser, refresh: { jti: string; exp: number }, now: number) {
+  await store.authRefreshToken.deleteMany({ where: { userId: user.id, expiresAt: { lte: new Date(now) } } });
+  await store.authRefreshToken.create({
     data: { jti: refresh.jti, userId: user.id, expiresAt: new Date(refresh.exp * 1000) },
+  });
+}
+
+/** Emite access + refresh y registra el refresh en `auth_refresh_token`. */
+export async function issueTokens(user: UsersUser, db: PrismaClient = getDb(), now = Date.now()): Promise<TokenPair> {
+  const { access, refresh } = await signPair(user, now);
+  await registerRefresh(db, user, refresh, now);
+  return { refresh: refresh.token, access: access.token };
+}
+
+/**
+ * Rotación de un solo uso (ROTATE_REFRESH_TOKENS + BLACKLIST_AFTER_ROTATION): en una única
+ * transacción pone en la blacklist el refresh usado (solo si aún no lo estaba) y registra el
+ * nuevo. Si otra petición ya lo rotó → InvalidTokenError (452); si falla el registro del nuevo,
+ * la transacción se deshace y el refresh anterior sigue valiendo (revisión 1, ítem 2).
+ */
+export async function rotateRefresh(
+  claims: TokenClaims,
+  user: UsersUser,
+  db: PrismaClient = getDb(),
+  now = Date.now(),
+): Promise<TokenPair> {
+  const { access, refresh } = await signPair(user, now);
+  await db.$transaction(async (tx) => {
+    const used = await tx.authRefreshToken.updateMany({
+      where: { jti: claims.jti, blacklistedAt: null },
+      data: { blacklistedAt: new Date(now) },
+    });
+    if (used.count !== 1) throw new InvalidTokenError("blacklisted");
+    await registerRefresh(tx, user, refresh, now);
   });
   return { refresh: refresh.token, access: access.token };
 }

@@ -3,7 +3,7 @@
   "branch": "change/035",
   "etapa": "implementar",
   "situacao": "implementada",
-  "tentativas": 1,
+  "tentativas": 2,
   "commitInicial": "682ae76",
   "historico": [
     {
@@ -32,6 +32,18 @@
       "validacao": "openspec validate 035-auth-and-access --strict: valid",
       "decisoes": "D-035-03",
       "achados": "A-035-08",
+      "relatorio": "orquestracao/035/relatorio.md"
+    },
+    {
+      "etapa": "implementar",
+      "data": "2026-12-17",
+      "situacao": "concluida",
+      "tentativa": 2,
+      "corrige": "orquestracao/035/revisao.md (itens 1 e 2)",
+      "testes": "vitest 101/101; playwright 27 passed, 5 skipped (por viewport)",
+      "tipos": "ok",
+      "lint": "ok",
+      "validacao": "openspec validate 035-auth-and-access --strict: valid",
       "relatorio": "orquestracao/035/relatorio.md"
     }
   ]

@@ -1,15 +1,16 @@
 import { withApi } from "@/lib/api/handler";
 import { getDb } from "@/lib/db";
 import { readBody } from "@/lib/auth/body";
-import { requireApiUser } from "@/lib/auth/guards";
+import { requireBearerUser } from "@/lib/auth/guards";
 import { blacklist, verifyRefresh } from "@/lib/auth/jwt";
 
-// POST /api/main/logout/ — LogoutAPIView del legado (A-035-04): exige Bearer (401 / 452 por la
-// guarda), pone `refresh_token` en la blacklist → 200 {"detail": "Sesión cerrada correctamente"};
+// POST /api/main/logout/ — LogoutAPIView del legado (A-035-04): exige Bearer, sin cookie (401 / 452
+// por la guarda), pone `refresh_token` en la blacklist → 200 {"detail": "Sesión cerrada correctamente"};
 // campo ausente, token inválido, expirado o ya en blacklist → 400 sin cuerpo (`except Exception`).
 export const POST = withApi(
   async (request) => {
-    await requireApiUser(request);
+    // Solo Bearer, como el legado (JWT exclusivo): la cookie de sesión web no autentica aquí.
+    await requireBearerUser(request);
     const db = getDb();
     try {
       const body = await readBody(request);

@@ -67,22 +67,31 @@ function bearerToken(request: Request): string | null | undefined {
  */
 export async function requireApiUser(request: Request): Promise<AuthUser> {
   const token = bearerToken(request);
-  if (token === null) throw new UnauthorizedError(NOT_AUTHENTICATED_MESSAGE);
-  if (token !== undefined) {
-    let userId: number;
-    try {
-      userId = (await verifyAccess(token)).user_id;
-    } catch (error) {
-      if (error instanceof InvalidTokenError) throw new ApiError(TOKEN_NOT_VALID_STATUS, TOKEN_NOT_VALID);
-      throw error;
-    }
-    const user = await findUserById(userId);
-    if (!user) throw new UnauthorizedError(USER_NOT_FOUND_MESSAGE);
-    if (!user.isActive) throw new UnauthorizedError(USER_INACTIVE_MESSAGE);
+  if (token === undefined) {
+    const user = await getSessionUser(readSessionCookie(request));
+    if (!user) throw new UnauthorizedError(NOT_AUTHENTICATED_MESSAGE);
     return user;
   }
-  const user = await getSessionUser(readSessionCookie(request));
-  if (!user) throw new UnauthorizedError(NOT_AUTHENTICATED_MESSAGE);
+  return requireBearerUser(request);
+}
+
+/**
+ * Solo `Authorization: Bearer <access>` (JWTAuthentication, única autenticación del REST del
+ * legado): la cookie de sesión web no sirve. Lo usa el logout móvil (revisión 1, ítem 1).
+ */
+export async function requireBearerUser(request: Request): Promise<AuthUser> {
+  const token = bearerToken(request);
+  if (!token) throw new UnauthorizedError(NOT_AUTHENTICATED_MESSAGE);
+  let userId: number;
+  try {
+    userId = (await verifyAccess(token)).user_id;
+  } catch (error) {
+    if (error instanceof InvalidTokenError) throw new ApiError(TOKEN_NOT_VALID_STATUS, TOKEN_NOT_VALID);
+    throw error;
+  }
+  const user = await findUserById(userId);
+  if (!user) throw new UnauthorizedError(USER_NOT_FOUND_MESSAGE);
+  if (!user.isActive) throw new UnauthorizedError(USER_INACTIVE_MESSAGE);
   return user;
 }
 
