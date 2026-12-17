@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-env.mjs && prisma migrate deploy && next start",
+    "start": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/start.mjs",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",

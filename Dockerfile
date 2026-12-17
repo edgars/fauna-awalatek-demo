@@ -35,8 +35,8 @@ COPY --from=build /app/generated ./generated
 COPY prisma ./prisma
 COPY prisma.config.ts package.json ./
 COPY lib/env.ts ./lib/env.ts
-COPY scripts/check-env.mjs ./scripts/check-env.mjs
+COPY scripts/start.mjs ./scripts/start.mjs
 RUN mkdir -p /app/data && chown -R node:node /app/data
 USER node
 EXPOSE 3000
-CMD ["sh", "-c", "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-env.mjs && node_modules/.bin/prisma migrate deploy && node server.js"]
+CMD ["node", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "scripts/start.mjs", "standalone"]

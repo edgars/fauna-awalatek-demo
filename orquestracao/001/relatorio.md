@@ -1,5 +1,37 @@
 # Relatório — Implementar — 001-project-foundation
 
+## Tentativa 2 — correção da revisão 1 (2026-12-17)
+
+Base: `orquestracao/001/revisao.md` (resultado "corregir", 3 achados bloqueantes). Cada item ganhou um teste que falhava antes da correção.
+
+| Item da revisão | Teste (falhou antes, passa agora) | Correção |
+|---|---|---|
+| 1. Saúde inacessível com SQLite inacessível no arranque | `tests/e2e/startup.spec.ts` › "Scenario: Base de datos inaccesible": sobe `npm run start` de verdade sobre o build, com `DATABASE_URL=file:/dev/null/fauna-review.db`, e consulta por HTTP. Antes: o servidor saiu com código 1. Agora: `/api/health` → `503 {"status":"error"}` e `/` → `503`. | `scripts/start.mjs` substitui o encadeamento com `&&` (e o `scripts/check-env.mjs`): valida o ambiente, aplica `prisma migrate deploy` antes de servir e sobe sempre; se a migração falha, define `DB_UNAVAILABLE=1` e `proxy.ts` bloqueia as rotas normais com `503 {"detail": "Servicio no disponible."}`, deixando só `/api/health`. `package.json` (`start`) e `Dockerfile` (`CMD … start.mjs standalone`) usam o script. Achado A-001-13. |
+| 2. Seletor mostrava o id como nome | `tests/components/form.test.tsx` › "Lookup sin nombre resoluble": registro `{id: 42, header_title: "Columna"}` sem `getLabel`. Antes: o botão e a opção mostravam `42`. Agora: "Sin nombre"; com `getLabel={(r) => r.header_title}` mostra "Columna" e envia `42`. | `components/form/use-options.ts`: `defaultLabel` usa só `name`/`label`/`title` em texto e cai em `MISSING_LABEL = "Sin nombre"`; `resolveLabel` garante rótulo não vazio para opções e para o registro escolhido (vale para `Lookup` e `MultiSelect`). O id fica só no valor enviado. |
+| 3. Linhas de um ponto passavam na validação | `tests/unit/geo.test.ts` › "rechaza líneas con menos de dos posiciones": `MultiLineString` e `LineString` de um ponto, anel de polígono com 3 posições e anel aberto. Antes: `ok: true`. Agora: rejeitados com mensagem; linha válida dá distância finita. | `lib/geo.ts`: validação por tipo (`checkLine` exige ≥ 2 posições; `checkRing` exige ≥ 4 posições e anel fechado), antes de qualquer cálculo. |
+
+### Executado na tentativa 2
+
+| Comando | Resultado |
+|---|---|
+| `npm test` | 9 arquivos, 47 testes, todos passando (44 anteriores + 3 novos) |
+| `npm run test:e2e` | 7 passaram, 3 pulados de propósito por tamanho de tela; inclui o build de produção (`npm run build`) no webServer |
+| `npm run typecheck` · `npm run lint` · `git diff --check` | sem erros |
+| `docker compose up --build`, base válida | `/api/health` → `200 {"status":"ok"}`, `/` → 200 |
+| `docker compose up`, `DATABASE_URL="file:/dev/null/fauna.db"` | contêiner fica de pé; `/api/health` → `503 {"status":"error"}`, `/` → 503 |
+| `node scripts/start.mjs` sem `DATABASE_URL` | sai com 1 nomeando `DATABASE_URL` |
+| `openspec validate 001-project-foundation --strict` | válida |
+
+### Não executado / observações da tentativa 2
+
+- Observação da revisão sobre D-001-03 (edição parcial persistida em SQLite): não bloqueante e não alterada. A 001 não tem tabela; a rota em memória é a que a task 3.1 pede. A primeira change com tabela (035) deve cobrir o `PATCH` contra o banco.
+- `npm run start` local ainda usa `next start` com `output: "standalone"` e o Next mostra um aviso recomendando `server.js`; funciona (e2e verde). O contêiner usa `server.js`.
+- Para reconstruir a imagem, apaguei caches de build e imagens Docker antigas deste projeto (o disco tinha enchido); nada do repositório foi apagado.
+
+---
+
+## Tentativa 1
+
 - Data: 2026-12-17 · Branch: `change/001` · Tentativa: 1 (sem reprovação anterior)
 - Commit de partida: `2cde14e` (Preparar)
 
@@ -17,7 +49,7 @@
 | 2.4 | `components/states/` (`LoadingState`, `EmptyState`, `ErrorState` com "Reintentar", `ForbiddenState` com `// RK-44f00407de5a`). |
 | 2.5 | `components/data/` (`DataTable`, `ResourceTable` com estados e paginação "Página X de Y" + total, `ListFilters`, `PaginationBar`); `components/form/` (`Field`, `Lookup`, `MultiSelect`, `DateField`, `DateTimeField`, `ReadonlyField`, `useEntityForm`/`EntityForm`: Guardar desabilitado durante o envio, confirmação com `sonner`, edição envia só o diff — `lib/form/diff.ts`). |
 | 3.1–3.2 | `lib/api/` (`handler.ts` `withApi`/`readJson`, `errors.ts` forma DRF, `pagination.ts` + `page.ts` size 100/máx. 100, `patch.ts` parcial+estrito sem preencher `default`, `request-guard.ts` Origin/415, `client.ts` para as telas). Mensagens do zod em espanhol (`lib/zod.ts`). |
-| 4.1 | `lib/env.ts` (zod: `DATABASE_URL`, `APP_BASE_URL`, `PORT`), `.env.example` comentado, `instrumentation.ts` e `scripts/check-env.mjs` falham nomeando a variável. Nenhum segredo versionado. |
+| 4.1 | `lib/env.ts` (zod: `DATABASE_URL`, `APP_BASE_URL`, `PORT`), `.env.example` comentado, `instrumentation.ts` e `scripts/start.mjs` falham nomeando a variável. Nenhum segredo versionado. |
 | 4.2 | `Dockerfile` multi-etapa (`node:22-slim`, OpenSSL para o motor de migração do Prisma, saída `standalone`) e `docker-compose.yml` com um serviço `app`, `env_file: .env`, volume `fauna-data` em `/app/data`. |
 | 5.1–5.2 | `lib/format.ts` (`formatDate` em UTC, `formatDateTime` em America/Bogota, `formatNumber`, `formatMoney` `COL`, `parseDateInput`, `parseDateTimeInput`, máscaras); `DateField` com máscara `DD/MM/YYYY`, `Calendar` em espanhol e "Fecha inválida. Use DD/MM/YYYY.". |
 | 5.3 | `lib/geo.ts` com `@turf/turf` (`parseGeometry`, `pointInGeometry`, `distanceToGeometryMeters`, `centroid`). |
@@ -33,7 +65,7 @@
 | `npm run lint` | sem erros nem avisos |
 | `npm run build` | verde; `/` estática, `/api/health` dinâmica |
 | `docker compose up --build` | contêiner sobe, `prisma migrate deploy` → "No pending migrations", `/app/data/fauna.db` criado no volume, `GET /api/health` → `200 {"status":"ok"}`, `GET /` → 200 |
-| `node scripts/check-env.mjs` sem `DATABASE_URL` | sai com 1 e mensagem que nomeia `DATABASE_URL` |
+| `node scripts/start.mjs` sem `DATABASE_URL` (tentativa 2) | sai com 1 e mensagem que nomeia `DATABASE_URL` |
 | `openspec validate 001-project-foundation --strict` | `Change '001-project-foundation' is valid` |
 
 Prints conferidos a olho (gerados pelo e2e em `test-results/`, não versionados): Inicio a 1366 px com barra lateral e marca; a 390 px com a barra oculta e o menu aberto pelo botão.

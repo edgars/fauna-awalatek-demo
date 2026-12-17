@@ -89,6 +89,11 @@ Etapa Preparar, 2026-12-17, branch `change/001` a partir de `build/volund` (7709
 - Pacote: design cita "fuentes" no `app/layout.tsx` sem dizer quais; o legado não define fonte própria além do tema.
 - Correção: `--font-sans`/`--font-mono` com a pilha de fontes do sistema em `app/globals.css`; o build não depende de rede para fontes.
 
+### A-001-13 — O arranque encadeado deixava o porto fechado com a base inacessível
+- Tipo: regra · Impacto: médio · Etapa: Implementar (tentativa 2, revisão 1 item 1), 2026-12-17
+- Evidência: `revisao.md` item 1; `npm run start` com `DATABASE_URL=file:/dev/null/fauna-review.db` saía com código 1 (reproduzido por `tests/e2e/startup.spec.ts` antes da correção); spec app-shell "Base de datos inaccesible" exige `503` por HTTP.
+- Correção: `scripts/start.mjs` (npm run start e contêiner) valida o ambiente, aplica `prisma migrate deploy` e serve sempre; se a migração falha, define `DB_UNAVAILABLE=1` e `proxy.ts` responde `503 {"detail": "Servicio no disponible."}` em toda rota exceto `/api/health`, que responde `503 {"status":"error"}`. Variável ausente continua parando o arranque com o nome dela.
+
 ## Decisões
 
 ### D-001-01 — Edição manda só o que mudou, por PATCH

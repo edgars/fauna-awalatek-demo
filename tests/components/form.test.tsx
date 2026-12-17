@@ -127,3 +127,50 @@ describe("Lookup", () => {
     await waitFor(() => expect(trigger).toHaveTextContent("Ecuador"));
   });
 });
+
+describe("Lookup sin nombre resoluble (revisión 1, ítem 2)", () => {
+  function stubRows() {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.startsWith("/api/companies_excelconfigs/42")) {
+          return new Response(JSON.stringify({ id: 42, header_title: "Columna" }), { status: 200 });
+        }
+        return new Response(
+          JSON.stringify({ items: [{ id: 42, header_title: "Columna" }], total: 1, page: 1, size: 20 }),
+          { status: 200 },
+        );
+      }),
+    );
+  }
+
+  it("nunca muestra el id como nombre", async () => {
+    stubRows();
+    render(<Lookup id="col" label="Columna" endpoint="/api/companies_excelconfigs" value={42} onChange={() => undefined} />);
+    const trigger = screen.getByRole("combobox", { name: /Columna/ });
+    await waitFor(() => expect(trigger).toHaveTextContent("Sin nombre"));
+    expect(trigger).not.toHaveTextContent("42");
+    await userEvent.click(trigger);
+    const option = await screen.findByRole("option");
+    expect(option).toHaveTextContent("Sin nombre");
+    expect(option).not.toHaveTextContent("42");
+  });
+
+  it("muestra el rótulo del legado con getLabel y envía el id", async () => {
+    stubRows();
+    const changes: Array<string | number | null> = [];
+    render(
+      <Lookup
+        id="col"
+        label="Columna"
+        endpoint="/api/companies_excelconfigs"
+        value={null}
+        getLabel={(row) => String(row.header_title)}
+        onChange={(id) => changes.push(id)}
+      />,
+    );
+    await userEvent.click(screen.getByRole("combobox", { name: /Columna/ }));
+    await userEvent.click(await screen.findByText("Columna", { selector: "[role=option], [role=option] *" }));
+    expect(changes).toEqual([42]);
+  });
+});

@@ -2,8 +2,8 @@
   "change": "001-project-foundation",
   "branch": "change/001",
   "etapa": "revisar",
-  "situacao": "implementada",
-  "tentativas": 1,
+  "situacao": "corrigida",
+  "tentativas": 2,
   "commitInicial": "77096c3",
   "historico": [
     {
@@ -24,6 +24,15 @@
       "situacao": "concluida",
       "tentativa": 1,
       "verificacao": "npm test 44/44; npm run test:e2e 6 passed, 2 skipped por projeto; typecheck, lint e build verdes; docker compose up --build → GET /api/health 200; openspec validate 001-project-foundation --strict: valid",
+      "relatorio": "orquestracao/001/relatorio.md"
+    },
+    {
+      "etapa": "implementar",
+      "data": "2026-12-17",
+      "situacao": "concluida",
+      "tentativa": 2,
+      "corrige": "orquestracao/001/revisao.md (itens 1-3)",
+      "verificacao": "npm test 47/47; npm run test:e2e 7 passed, 3 skipped por projeto; typecheck e lint verdes; build verde (webServer do e2e); docker compose: base válida health 200, base inacessível health 503 e / 503; openspec validate --strict: valid",
       "relatorio": "orquestracao/001/relatorio.md"
     }
   ]

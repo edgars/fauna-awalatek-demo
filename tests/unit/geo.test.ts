@@ -35,6 +35,20 @@ describe("Requirement: Geometría compartida", () => {
     expect(parseGeometry("no json", ["Point"]).ok).toBe(false);
   });
 
+  it("rechaza líneas con menos de dos posiciones (revisión 1, ítem 3)", () => {
+    const single = parseGeometry('{"type":"MultiLineString","coordinates":[[[-73.6,4.15]]]}', ["MultiLineString"]);
+    expect(single.ok).toBe(false);
+    if (!single.ok) expect(single.error).toMatch(/al menos dos posiciones/);
+    expect(parseGeometry('{"type":"LineString","coordinates":[[-73.6,4.15]]}', ["LineString"]).ok).toBe(false);
+    const ring = parseGeometry('{"type":"Polygon","coordinates":[[[0,0],[1,0],[0,0]]]}', ["Polygon"]);
+    expect(ring.ok).toBe(false);
+    const open = parseGeometry('{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1]]]}', ["Polygon"]);
+    expect(open.ok).toBe(false);
+    const good = parseGeometry('{"type":"MultiLineString","coordinates":[[[-1,0],[1,0]]]}', ["MultiLineString"]);
+    expect(good.ok).toBe(true);
+    if (good.ok) expect(Number.isFinite(distanceToGeometryMeters(0, 1, good.value))).toBe(true);
+  });
+
   it("distancia en metros de un caso conocido", () => {
     // 1 grado de latitud ≈ 111.195 km (radio medio 6371008.8 m).
     const d = distanceToGeometryMeters(0, 0, { type: "Point", coordinates: [0, 1] });

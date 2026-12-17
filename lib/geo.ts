@@ -37,32 +37,67 @@ function isPosition(value: unknown): value is Position {
   return Array.isArray(value) && value.length >= 2 && value.every((n) => typeof n === "number" && Number.isFinite(n));
 }
 
-/** Recorre las posiciones; devuelve el error de la primera inválida. */
-function checkPositions(coordinates: unknown, depth: number): string | null {
-  if (depth === 0) {
-    if (!isPosition(coordinates)) return "Coordenadas mal formadas.";
-    const [lon, lat] = coordinates;
-    if (lon < -180 || lon > 180 || lat < -90 || lat > 90) {
-      return "Coordenadas fuera de rango: longitud entre -180 y 180, latitud entre -90 y 90.";
-    }
-    return null;
+function checkPosition(value: unknown): string | null {
+  if (!isPosition(value)) return "Coordenadas mal formadas.";
+  const [lon, lat] = value;
+  if (lon < -180 || lon > 180 || lat < -90 || lat > 90) {
+    return "Coordenadas fuera de rango: longitud entre -180 y 180, latitud entre -90 y 90.";
   }
-  if (!Array.isArray(coordinates) || coordinates.length === 0) return "Coordenadas mal formadas.";
-  for (const child of coordinates) {
-    const error = checkPositions(child, depth - 1);
+  return null;
+}
+
+/** Lista de posiciones de una línea: al menos dos (si no, la distancia no se puede calcular). */
+function checkLine(value: unknown): string | null {
+  if (!Array.isArray(value)) return "Coordenadas mal formadas.";
+  if (value.length < 2) return "Cada línea debe tener al menos dos posiciones.";
+  for (const position of value) {
+    const error = checkPosition(position);
     if (error) return error;
   }
   return null;
 }
 
-const DEPTH: Record<Exclude<GeometryKind, "GeometryCollection">, number> = {
-  Point: 0,
-  MultiPoint: 1,
-  LineString: 1,
-  MultiLineString: 2,
-  Polygon: 2,
-  MultiPolygon: 3,
-};
+/** Anillo de polígono: al menos cuatro posiciones y cerrado (primera = última). */
+function checkRing(value: unknown): string | null {
+  if (!Array.isArray(value)) return "Coordenadas mal formadas.";
+  if (value.length < 4) return "Cada anillo del polígono debe tener al menos cuatro posiciones.";
+  for (const position of value) {
+    const error = checkPosition(position);
+    if (error) return error;
+  }
+  const first = value[0] as Position;
+  const last = value[value.length - 1] as Position;
+  if (first[0] !== last[0] || first[1] !== last[1]) return "Cada anillo del polígono debe estar cerrado.";
+  return null;
+}
+
+function checkList(value: unknown, check: (item: unknown) => string | null): string | null {
+  if (!Array.isArray(value) || value.length === 0) return "Coordenadas mal formadas.";
+  for (const item of value) {
+    const error = check(item);
+    if (error) return error;
+  }
+  return null;
+}
+
+/** Valida las coordenadas según el tipo de geometría. */
+function checkCoordinates(type: Exclude<GeometryKind, "GeometryCollection">, coordinates: unknown): string | null {
+  switch (type) {
+    case "Point":
+      return checkPosition(coordinates);
+    case "MultiPoint":
+      return checkList(coordinates, checkPosition);
+    case "LineString":
+      return checkLine(coordinates);
+    case "MultiLineString":
+      return checkList(coordinates, checkLine);
+    case "Polygon":
+      return checkList(coordinates, checkRing);
+    case "MultiPolygon":
+      return checkList(coordinates, (polygon) => checkList(polygon, checkRing));
+  }
+}
+
 
 function validate(value: unknown, kinds: readonly GeometryKind[]): GeoResult<Geometry> {
   if (typeof value !== "object" || value === null || !("type" in value)) {
@@ -84,7 +119,7 @@ function validate(value: unknown, kinds: readonly GeometryKind[]): GeoResult<Geo
     }
     return { ok: true, value: value as Geometry };
   }
-  const error = checkPositions((value as { coordinates?: unknown }).coordinates, DEPTH[type]);
+  const error = checkCoordinates(type, (value as { coordinates?: unknown }).coordinates);
   if (error) return { ok: false, error };
   return { ok: true, value: value as Geometry };
 }
