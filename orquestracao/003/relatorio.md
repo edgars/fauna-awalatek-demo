@@ -1,5 +1,32 @@
 # Relatório — Implementar — 003-main-emergencytypes
 
+## Tentativa 3 — correção da revisão 2 (2026-12-17)
+
+Base: `orquestracao/003/revisao.md` (segunda revisão, "corrigir", 1 achado P2). Nenhuma decisão nova,
+nenhum spec alterado. A guarda de pessoal continua pendente da 035 (D-003-05), sem mudança.
+
+| Item da revisão | Teste (falhou antes, passa agora) | Correção |
+|---|---|---|
+| P2 — o "Guardar" da lista recarregava a página capturada antes do envio e o paginador seguia ativo: trocar para a página 2 durante o `PATCH` voltava para a página 1 | `tests/e2e/emergency-types.spec.ts` › "Revisión 2 — guardar en la lista con más de una página" › "la página elegida se mantiene tras el guardado": 101 tipos (2 páginas), `PATCH` segurado com `page.route`, tentativa de ir à página 2 durante o envio. Antes: falhou (`getByText('Página 1 de 2')` não encontrado: a página tinha mudado durante o envio). Agora: a página fica na 1 durante o envio, o valor salvo aparece, depois o paginador volta e a página 2 se mantém (1 linha). Segundo teste: salvar, ir à página 2 e conferir que ela se mantém e que a última consulta pediu `page=2` | `components/data/pagination-bar.tsx`: prop opcional `disabled` (só acréscimo; padrão igual ao anterior). `components/emergency-types/emergency-types-list.tsx`: paginador `disabled` e `onPageChange` ignorado enquanto salva; a recarga só aplica a resposta se a página pedida ainda é a visível (`currentPage` em ref), então nenhuma resposta atrasada de outra página sobrescreve a lista |
+
+### Executado na tentativa 3
+
+| Comando | Resultado |
+|---|---|
+| `npx playwright test tests/e2e/emergency-types.spec.ts --project desktop-1366 -g "Revisión 2"` antes da correção | 1 falhou (página mudou durante o envio): prova do achado |
+| o mesmo depois da correção | 2 passaram |
+| `npm test` | 92 passaram, 3 pulados (acesso da API, até a 035) |
+| `npm run test:e2e` (com build de produção) | 29 passaram, 25 pulados (por tamanho de tela e o teste de 401 até a 035) |
+| `npm run typecheck` · `npm run lint` · `git diff --check` | sem erros |
+| `openspec validate 003-main-emergencytypes --strict` | válida |
+
+### Não executado / observações da tentativa 3
+
+- O teste de componente temporário da revisão não está no repositório; reproduzi o achado pelo e2e acima. Com o paginador bloqueado, a sequência páginas 1, 2, 1 da revisão não é mais alcançável pela tela; a checagem da página atual na recarga cobre a resposta atrasada.
+- Guarda de pessoal: igual à tentativa 2 (pendente da 035).
+
+---
+
 ## Tentativa 2 — correção da revisão 1 (2026-12-17)
 
 Base: `orquestracao/003/revisao.md` (resultado "corrigir", 3 achados). `lib/auth/guards.ts` ainda não

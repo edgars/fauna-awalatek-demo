@@ -202,6 +202,63 @@ test.describe("Revisión 1, ítem 2 — edición en la lista durante el guardado
   });
 });
 
+test.describe("Revisión 2 — guardar en la lista con más de una página", () => {
+  test("la página elegida se mantiene tras el guardado", async ({ page, request }, testInfo) => {
+    desktopOnly(testInfo.project.name);
+    test.setTimeout(120_000);
+    await reset(request);
+    for (let i = 1; i <= 101; i += 1) await seed(request, `Tipo ${String(i).padStart(3, "0")}`);
+    await page.goto("/main_emergencytypes");
+    await expect(page.getByText("Página 1 de 2")).toBeVisible();
+    const first = page.getByTestId("data-table").locator("tbody tr").first();
+    const firstName = await first.getByRole("textbox", { name: /^Nombre de/ }).inputValue();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(`**${API}/*`, async (route) => {
+      if (route.request().method() === "PATCH") await held;
+      await route.continue();
+    });
+    await first.getByRole("textbox", { name: /^Area de Incidencia 1 de/ }).fill("9");
+    await page.getByRole("button", { name: "Guardar" }).click();
+    await expect(page.getByRole("button", { name: "Guardando…" })).toBeVisible();
+    // Durante el envío no se puede cambiar de página (la recarga posterior no la deshace).
+    const next = page.getByRole("button", { name: "Página siguiente" });
+    await next.click({ force: true, timeout: 2_000 }).catch(() => undefined);
+    await expect(page.getByText("Página 1 de 2")).toBeVisible();
+    release();
+    await expect(page.getByText("Cambios guardados.")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: `Area de Incidencia 1 de ${firstName}` })).toHaveValue("9");
+    // Al concluir, el cambio de página vuelve a estar disponible y se mantiene.
+    await expect(next).toBeEnabled();
+    await next.click();
+    await expect(page.getByText("Página 2 de 2")).toBeVisible();
+    await page.waitForTimeout(1_000);
+    await expect(page.getByText("Página 2 de 2")).toBeVisible();
+    await expect(page.getByTestId("data-table").locator("tbody tr")).toHaveCount(1);
+  });
+
+  test("un guardado que termina después de cambiar de página no la deshace", async ({ page, request }, testInfo) => {
+    desktopOnly(testInfo.project.name);
+    // Los tipos de la prueba anterior siguen (101): la página 2 tiene uno.
+    await page.goto("/main_emergencytypes");
+    await expect(page.getByText("Página 1 de 2")).toBeVisible();
+    const gets: string[] = [];
+    page.on("request", (req) => {
+      if (req.method() === "GET" && req.url().includes(`${API}?`)) gets.push(new URL(req.url()).searchParams.get("page") ?? "");
+    });
+    const first = page.getByTestId("data-table").locator("tbody tr").first();
+    await first.getByRole("textbox", { name: /^Area de Incidencia 2 de/ }).fill("3");
+    await page.getByRole("button", { name: "Guardar" }).click();
+    await expect(page.getByText("Cambios guardados.")).toBeVisible();
+    await page.getByRole("button", { name: "Página siguiente" }).click();
+    await expect(page.getByText("Página 2 de 2")).toBeVisible();
+    await page.waitForTimeout(1_000);
+    await expect(page.getByText("Página 2 de 2")).toBeVisible();
+    expect(gets.at(-1)).toBe("2");
+    await reset(request);
+  });
+});
+
 test.describe("Requirement: Alta de tipo de emergencia", () => {
   test("Scenario: Guardar un tipo válido", async ({ page, request, anon }, testInfo) => {
     desktopOnly(testInfo.project.name);

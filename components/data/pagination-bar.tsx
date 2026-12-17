@@ -10,11 +10,14 @@ export function PaginationBar({
   size,
   total,
   onPageChange,
+  disabled = false,
 }: {
   page: number;
   size: number;
   total: number;
   onPageChange: (page: number) => void;
+  /** Bloquea el cambio de página (p. ej. mientras se guarda la lista, 003). */
+  disabled?: boolean;
 }) {
   const pages = Math.max(1, Math.ceil(total / size));
   return (
@@ -27,7 +30,7 @@ export function PaginationBar({
           type="button"
           variant="outline"
           size="sm"
-          disabled={page <= 1}
+          disabled={disabled || page <= 1}
           onClick={() => onPageChange(page - 1)}
           aria-label="Página anterior"
         >
@@ -41,7 +44,7 @@ export function PaginationBar({
           type="button"
           variant="outline"
           size="sm"
-          disabled={page >= pages}
+          disabled={disabled || page >= pages}
           onClick={() => onPageChange(page + 1)}
           aria-label="Página siguiente"
         >

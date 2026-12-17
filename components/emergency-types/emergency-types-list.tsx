@@ -74,15 +74,21 @@ export function EmergencyTypesList() {
   const [errors, setErrors] = useState<Record<number, RowErrors>>({});
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
+  // Página visible ahora: una respuesta de otra página (pedida antes de cambiar) no la sobrescribe
+  // (revisión 2).
+  const currentPage = useRef(page);
+  useEffect(() => {
+    currentPage.current = page;
+  }, [page]);
 
   const load = useCallback(
     (signal?: AbortSignal) =>
       apiFetch<Page<EmergencyTypeDto>>(`${API}?page=${page}&size=${DEFAULT_PAGE_SIZE}`, { signal })
         .then((data) => {
-          if (!signal?.aborted) setState({ status: "ready", data });
+          if (!signal?.aborted && currentPage.current === page) setState({ status: "ready", data });
         })
         .catch((error: unknown) => {
-          if (signal?.aborted) return;
+          if (signal?.aborted || currentPage.current !== page) return;
           if (error instanceof ApiRequestError && (error.status === 401 || error.status === 403)) {
             setState({ status: "forbidden" });
           } else {
@@ -235,7 +241,11 @@ export function EmergencyTypesList() {
           page={state.data.page}
           size={state.data.size}
           total={state.data.total}
+          // Revisión 2: sin cambio de página mientras se guarda; vuelve a estar disponible al terminar.
+          disabled={saving}
           onPageChange={(next) => {
+            if (inFlight.current) return;
+            currentPage.current = next;
             setState({ status: "loading" });
             setEdits({});
             setErrors({});
