@@ -1,5 +1,12 @@
 import { existsSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { loginAs, seedCompanyAdmin } from "./helpers/auth";
+
+// 035: toda pantalla exige sesión; cada prueba entra antes como administrador de empresa.
+test.beforeEach(async ({ page }) => {
+  await loginAs(page, seedCompanyAdmin().email);
+  await page.goto("about:blank");
+});
 
 test.describe("Requirement: Arranque de la aplicación", () => {
   test("Scenario: Arrancar con la base vacía", async ({ page, request }, testInfo) => {
@@ -52,6 +59,8 @@ test.describe("Requirement: Layout común", () => {
 
   test("operable por teclado: el botón de menú recibe foco", async ({ page }) => {
     await page.goto("/");
+    // 035: el contenido llega tras comprobar la sesión (Suspense); se espera a que esté.
+    await expect(page.getByRole("heading", { level: 1, name: "Inicio" })).toBeVisible();
     await page.keyboard.press("Tab");
     const focused = await page.evaluate(() => document.activeElement?.tagName);
     expect(["A", "BUTTON"]).toContain(focused);

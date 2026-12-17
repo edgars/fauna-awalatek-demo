@@ -6,7 +6,11 @@ import { jsonResponse } from "./errors";
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const BODY_METHODS = new Set(["POST", "PUT", "PATCH"]);
 
-export type GuardOptions = { multipart?: boolean };
+export type GuardOptions = {
+  multipart?: boolean;
+  /** Acepta `application/x-www-form-urlencoded` (solo login/refresh/logout JWT, D-035-02). */
+  form?: boolean;
+};
 
 function mediaType(request: Request): string {
   return (request.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
@@ -29,7 +33,10 @@ export function guardWrite(request: Request, options: GuardOptions = {}): Respon
 
   if (hasBody(request)) {
     const type = mediaType(request);
-    const allowed = type === "application/json" || (options.multipart === true && type === "multipart/form-data");
+    const allowed =
+      type === "application/json" ||
+      (options.multipart === true && type === "multipart/form-data") ||
+      (options.form === true && type === "application/x-www-form-urlencoded");
     if (!allowed) {
       return jsonResponse({ detail: "Tipo de contenido no soportado." }, 415);
     }

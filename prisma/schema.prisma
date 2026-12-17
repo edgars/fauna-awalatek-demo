@@ -10,3 +10,75 @@ generator client {
 datasource db {
   provider = "sqlite"
 }
+
+// ── 035-auth-and-access ─────────────────────────────────────────────────────────────────
+// users_user completa (AbstractUser + campos del legado), sin la M2M `companies` (028, D-04).
+// Orden por defecto de las consultas: created desc, modified desc. Tamaños validados en
+// lib/auth/users.ts (sqlite no los impone, A-035-07).
+model UsersUser {
+  id                Int                @id @default(autoincrement())
+  password          String
+  lastLogin         DateTime?          @map("last_login")
+  isSuperuser       Boolean            @default(false) @map("is_superuser")
+  username          String             @unique
+  firstName         String             @default("") @map("first_name")
+  lastName          String             @default("") @map("last_name")
+  email             String             @unique
+  isStaff           Boolean            @default(false) @map("is_staff")
+  isActive          Boolean            @default(true) @map("is_active")
+  dateJoined        DateTime           @default(now()) @map("date_joined")
+  avatar            String?
+  sendNotifications Boolean            @default(true) @map("send_notifications")
+  created           DateTime           @default(now())
+  modified          DateTime           @updatedAt
+  groups            UsersUserGroup[]
+  sessions          AuthSession[]
+  refreshTokens     AuthRefreshToken[]
+
+  @@map("users_user")
+}
+
+model AuthGroup {
+  id    Int              @id @default(autoincrement())
+  name  String           @unique
+  users UsersUserGroup[]
+
+  @@map("auth_group")
+}
+
+model UsersUserGroup {
+  id      Int       @id @default(autoincrement())
+  userId  Int       @map("user_id")
+  groupId Int       @map("group_id")
+  user    UsersUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group   AuthGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, groupId])
+  @@map("users_user_groups")
+}
+
+// Sesión web (D-31): id = SHA-256 hex del token opaco de la cookie fauna_session.
+model AuthSession {
+  id        String    @id
+  userId    Int       @map("user_id")
+  expiresAt DateTime  @map("expires_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      UsersUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("auth_session")
+}
+
+// Refresh tokens JWT emitidos (D-31): rotación y blacklist como simplejwt.
+model AuthRefreshToken {
+  id            Int       @id @default(autoincrement())
+  jti           String    @unique
+  userId        Int       @map("user_id")
+  expiresAt     DateTime  @map("expires_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  blacklistedAt DateTime? @map("blacklisted_at")
+  user          UsersUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("auth_refresh_token")
+}

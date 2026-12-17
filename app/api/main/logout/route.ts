@@ -1,0 +1,26 @@
+import { withApi } from "@/lib/api/handler";
+import { getDb } from "@/lib/db";
+import { readBody } from "@/lib/auth/body";
+import { requireApiUser } from "@/lib/auth/guards";
+import { blacklist, verifyRefresh } from "@/lib/auth/jwt";
+
+// POST /api/main/logout/ — LogoutAPIView del legado (A-035-04): exige Bearer (401 / 452 por la
+// guarda), pone `refresh_token` en la blacklist → 200 {"detail": "Sesión cerrada correctamente"};
+// campo ausente, token inválido, expirado o ya en blacklist → 400 sin cuerpo (`except Exception`).
+export const POST = withApi(
+  async (request) => {
+    await requireApiUser(request);
+    const db = getDb();
+    try {
+      const body = await readBody(request);
+      const token = body.refresh_token;
+      if (typeof token !== "string") throw new Error("refresh_token ausente");
+      const claims = await verifyRefresh(token, db);
+      await blacklist(claims.jti, db);
+    } catch {
+      return new Response(null, { status: 400 });
+    }
+    return Response.json({ detail: "Sesión cerrada correctamente" });
+  },
+  { methods: ["POST"], form: true, multipart: true },
+);

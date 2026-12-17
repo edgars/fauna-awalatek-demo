@@ -110,3 +110,34 @@ Linha para o `config.yaml`: `D-035-01 Mensagens padrão do simplejwt/DRF no text
 **Revisão do João:** pendente
 
 Linha para o `config.yaml`: `D-035-02 Login, refresh e logout JWT (/api/main/login|refresh|logout/) aceitam JSON, form-urlencoded e multipart como o legado (opção form da guarda de escrita, Origin continua checado); APIs de tela seguem só JSON.`
+
+## Achados e decisões da etapa Implementar (2026-12-17)
+
+### A-035-08 — Textos do simplejwt para usuário do token inexistente ou inativo
+- Tipo: regra · Impacto: baixo
+- Evidência: `orquestracao/035/evidencia.md` › "Comportamento do simplejwt/DRF" (`JWTAuthentication`: usuário inativo ou inexistente → 401); texto da biblioteca não retido pelo MCP.
+- Pacote: design pede `401` sem dizer o corpo.
+- Correção: mesmo critério da D-035-01 (texto original da biblioteca, msgid): `401 {"detail": "User not found"}` e `401 {"detail": "User is inactive"}`, constantes em `lib/auth/jwt.ts` com `// TODO(review)`. Toda resposta 401 da guarda e do login leva `WWW-Authenticate: Bearer realm="api"`, como o DRF.
+
+### D-035-03 — Caminhos da API com barra final (`/api/main/login/`)
+
+- Change: 035-auth-and-access · Achados: — · Data: 2026-12-17
+- Impacto: médio · Confiança: alta
+- Depende de: D-10 · Commit: —
+
+**Cenário:** O app Flutter publicado faz `POST /api/main/login/` (com a barra final, caminho do legado). O Next responde `308` para `/api/main/login`; o cliente HTTP do Dart não segue redirecionamento em POST, então o login do app falha. Medido no e2e desta change: `POST /api/main/login/` → 308.
+
+**Evidência:** D-10 (caminhos do legado, com barra final — `044-mobile-account-api/design.md`); `main/urls.py` do legado (`login/`, `refresh/`, `logout/`); doc instalada `node_modules/next/dist/docs/app/api-reference/config/next-config-js/skipTrailingSlashRedirect.md` (com a opção, `/x` e `/x/` respondem 200 sem redirecionar).
+
+**Opções**
+- [x] **A (recomendo):** `skipTrailingSlashRedirect: true` no `next.config.ts`; `/api/*` responde com e sem barra final; o `proxy.ts` mantém para as telas o `308` que o Next já fazia (`/auth/` → `/auth`) ← **escolhida**
+- [ ] **B:** `trailingSlash: true` global (todas as URLs com barra, como o Django); muda as URLs das telas da 001
+- [ ] **C:** deixar o `308`; o app teria de chamar sem barra
+
+**Por que A:** reproduz os caminhos do legado que o app já usa (D-10) sem mudar as URLs das telas. O custo é uma regra a mais no `proxy.ts`.
+
+**Se trocar depois:** tirar a opção do `next.config.ts` e o bloco de barra final do `proxy.ts`.
+
+**Revisão do João:** pendente
+
+Linha para o `config.yaml`: `D-035-03 Barra final: next.config skipTrailingSlashRedirect; /api/* responde com e sem barra final (caminhos do legado, D-10, sem 308 no POST do app); telas mantêm o 308 para a forma sem barra, feito no proxy.ts.`

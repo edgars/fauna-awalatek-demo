@@ -13,6 +13,8 @@ export class ApiError extends Error {
   constructor(
     public readonly status: number,
     public readonly body: unknown,
+    /** Cabeceras extra de la respuesta (p. ej. WWW-Authenticate en 401, 035). */
+    public readonly headers?: HeadersInit,
   ) {
     super(typeof body === "object" && body && "detail" in body ? String(body.detail) : `HTTP ${status}`);
     this.name = "ApiError";
@@ -62,7 +64,7 @@ export function errorResponse(error: unknown): Response {
     return jsonResponse(zodToFieldErrors(error), 400);
   }
   if (error instanceof ApiError) {
-    return jsonResponse(error.body, error.status);
+    return jsonResponse(error.body, error.status, error.headers);
   }
   console.error("[api] error no controlado", error);
   return jsonResponse({ detail: "Error interno." }, 500);

@@ -3,6 +3,7 @@ import { afterEach } from "vitest";
 // Valores por defecto de entorno de las pruebas (cada prueba puede sobrescribirlos).
 process.env.APP_BASE_URL ??= "http://localhost:3000";
 process.env.PRISMA_HIDE_UPDATE_MESSAGE = "1";
+process.env.AUTH_SECRET ??= "secreto-de-pruebas-con-mas-de-32-caracteres";
 
 if (typeof window !== "undefined") {
   await import("@testing-library/jest-dom/vitest");

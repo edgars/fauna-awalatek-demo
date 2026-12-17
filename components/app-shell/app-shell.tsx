@@ -4,10 +4,19 @@ import type { NavGroup } from "@/lib/navigation";
 import { AppSidebar } from "./app-sidebar";
 
 /** Layout común de toda pantalla autenticada: barra lateral + cabecera + contenido. */
-export function AppShell({ groups, children }: { groups: NavGroup[]; children: React.ReactNode }) {
+export function AppShell({
+  groups,
+  footer,
+  children,
+}: {
+  groups: NavGroup[];
+  /** Pie de la barra lateral (035: enlace "Salir"). */
+  footer?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <SidebarProvider>
-      <AppSidebar groups={groups} />
+      <AppSidebar groups={groups} footer={footer} />
       <SidebarInset className="min-w-0">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger className="-ml-1" />
