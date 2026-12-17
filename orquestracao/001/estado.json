@@ -1,0 +1,12 @@
+{
+  "change": "001-project-foundation",
+  "branch": "change/001",
+  "etapa": "implementar",
+  "situacao": "preparada",
+  "tentativas": 0,
+  "commitInicial": "77096c3",
+  "historico": [
+    { "etapa": "preparar", "data": "2026-12-17", "situacao": "iniciada", "commit": "77096c3" },
+    { "etapa": "preparar", "data": "2026-12-17", "situacao": "concluida", "validacao": "openspec validate 001-project-foundation --strict: valid" }
+  ]
+}
