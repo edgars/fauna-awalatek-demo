@@ -1,0 +1,25 @@
+{
+  "change": "035-auth-and-access",
+  "branch": "change/035",
+  "etapa": "preparar",
+  "situacao": "preparada",
+  "tentativas": 0,
+  "commitInicial": "682ae76",
+  "historico": [
+    {
+      "etapa": "preparar",
+      "data": "2026-12-17",
+      "situacao": "iniciada",
+      "commit": "682ae76"
+    },
+    {
+      "etapa": "preparar",
+      "data": "2026-12-17",
+      "situacao": "concluida",
+      "validacao": "openspec validate 035-auth-and-access --strict: valid",
+      "achados": "A-035-01..A-035-07",
+      "decisoes": "D-035-01, D-035-02",
+      "evidencia": "orquestracao/035/evidencia.md"
+    }
+  ]
+}
