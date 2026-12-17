@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-17
+goal: "Gestión de MapsRoads"
+affected_areas:
+  - maps-roads

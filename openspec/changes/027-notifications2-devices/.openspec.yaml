@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-17
+goal: "Gestión de Notifications2Devices"
+affected_areas:
+  - notifications2-devices

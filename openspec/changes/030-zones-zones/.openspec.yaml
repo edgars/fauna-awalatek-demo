@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-17
+goal: "Gestión de ZonesZones"
+affected_areas:
+  - zones-zones

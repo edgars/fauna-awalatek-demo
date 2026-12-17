@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-12-17
+goal: "Fundación del proyecto — Fauna 2.0"
+affected_areas:
+  - app-shell
+  - locale-and-formats

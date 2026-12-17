@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-17
+goal: "Gestión de MainStates"
+affected_areas:
+  - main-states
