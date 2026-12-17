@@ -23,7 +23,9 @@ export const NAV_GROUPS = [
   { id: "administracion", label: "Administración" },
 ] as const satisfies ReadonlyArray<{ id: NavGroupId; label: string | null }>;
 
-export const NAV_ITEMS: NavItem[] = [];
+export const NAV_ITEMS: NavItem[] = [
+  { id: "main_emergencytypes", label: "Tipos de Emergencia", href: "/main_emergencytypes", group: "administracion", order: 0, requiresStaff: true },
+];
 
 export type NavUser = { isStaff: boolean; isSuperuser: boolean } | null;
 

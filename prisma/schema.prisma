@@ -10,3 +10,19 @@ generator client {
 datasource db {
   provider = "sqlite"
 }
+
+// 003-main-emergencytypes — tipos de emergencia (legado `main.EmergencyTypes`, A-17).
+// `icon` y `market` guardan la ruta relativa a MEDIA_ROOT (D-003-01); `market` conserva el
+// nombre erróneo del legado ("Marcador").
+model EmergencyType {
+  id          Int    @id @default(autoincrement())
+  name        String
+  icon        String
+  market      String
+  markerColor String @default("red") @map("marker_color")
+  area1       Int    @default(0) @map("area_1")
+  area2       Int    @default(0) @map("area_2")
+  area3       Int    @default(0) @map("area_3")
+
+  @@map("main_emergencytypes")
+}

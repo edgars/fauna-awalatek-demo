@@ -1,13 +1,17 @@
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
 import type { NavGroup } from "@/lib/navigation";
-import { AppSidebar } from "./app-sidebar";
+import { Suspense } from "react";
+import { AppSidebar, AppSidebarView } from "./app-sidebar";
 
 /** Layout común de toda pantalla autenticada: barra lateral + cabecera + contenido. */
 export function AppShell({ groups, children }: { groups: NavGroup[]; children: React.ReactNode }) {
   return (
     <SidebarProvider>
-      <AppSidebar groups={groups} />
+      {/* A-003-07: la URL se lee dentro de <Suspense>; sin ella las rutas dinámicas no prerenderizan. */}
+      <Suspense fallback={<AppSidebarView groups={groups} pathname={null} />}>
+        <AppSidebar groups={groups} />
+      </Suspense>
       <SidebarInset className="min-w-0">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger className="-ml-1" />

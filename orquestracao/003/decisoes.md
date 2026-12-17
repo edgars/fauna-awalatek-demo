@@ -52,6 +52,19 @@ Etapa Preparar, 2026-12-17, branch `change/003` a partir de `build/volund` (682a
 - Pacote: exclusão simples, sem dizer o efeito.
 - Correção na 003: exclusão com confirmação, como o admin; nenhuma tabela aponta para o tipo ainda. Registrado em "Open Questions" do design para a 017, 020 e 033 decidirem a regra da FK delas (a 003 não decide por elas).
 
+### A-003-07 — A barra lateral da 001 impede o build de qualquer rota com `[id]`
+- Tipo: dependência (fundação) · Impacto: médio · Etapa: Implementar, 2026-12-17
+- Evidência: `npx next build` com `cacheComponents: true` falhou em `/main_emergencytypes/[id]/edit`:
+  "Next.js encountered URL data `useParams()`/`usePathname()` in a Client Component outside of
+  `<Suspense>`" apontando `components/app-shell/app-sidebar.tsx:28` (`usePathname()` no layout).
+  `export const instant = false` na rota também falhou ("client rendering was requested outside a
+  Suspense boundary").
+- Pacote: não cita; a 001 só tinha rotas estáticas.
+- Correção: `AppShell` envolve `AppSidebar` em `<Suspense>` com `AppSidebarView` sem item ativo como
+  `fallback`; `AppSidebar` continua com a mesma assinatura. A página de edição envolve o conteúdo em
+  `<Suspense>` (cabeçalho genérico + "Cargando…"). Vale para toda change seguinte com rota dinâmica.
+  Não é decisão: só há um jeito de ler a URL no layout com `cacheComponents` sem desligar o prerender.
+
 ## Decisões
 
 ### D-003-01 — Onde ficam os arquivos enviados

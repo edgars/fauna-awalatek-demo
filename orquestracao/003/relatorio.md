@@ -1,0 +1,94 @@
+# Relatório — Implementar — 003-main-emergencytypes
+
+## Tentativa 1 — implementação inicial (2026-12-17)
+
+Branch `change/003`, base `8d0012a` (Preparar). Merge de `origin/build/volund` no início: já estava em dia
+(`Already up to date`). `lib/auth/guards.ts` **não existe** (035 ainda não juntada): aplicado o ramo
+"sem guarda" de D-003-05. Sem reprovação anterior. Todas as 18 tarefas de `tasks.md` marcadas.
+
+### O que foi construído
+
+| Parte | Arquivos |
+|---|---|
+| Tabela `main_emergencytypes` (A-17) e migração | `prisma/schema.prisma` (`EmergencyType`), `prisma/migrations/20261217230119_003_main_emergencytypes/` |
+| `MEDIA_ROOT` opcional (padrão `./data/media`) | `lib/env.ts`, `.env.example` |
+| Armazenamento de arquivos (D-003-01, D-003-02) | `lib/media.ts` (firma de bytes PNG/JPEG/GIF/WEBP, 5 242 880 bytes, nome saneado, sufixo `_`+7 em colisão, caminho seguro), `lib/media-url.ts` (URLs e constantes sem Node), `app/media/[...path]/route.ts` (`nosniff`, `Cache-Control`, 404 fora da pasta) |
+| Regras, mensagens do Django, cores (D-003-04), `markerUrl`/`defaultMarkerUrl` (A-003-01) | `lib/emergency-types.ts` |
+| Alta em transação com arquivos em `emergencies/<id>/` e limpeza se falhar (A-003-04); `PATCH` JSON ou multipart só com o enviado; exclusão | `lib/emergency-types-service.ts` |
+| API de tela | `app/api/main_emergencytypes/route.ts`, `app/api/main_emergencytypes/[id]/route.ts` (cada handler com `// TODO(035): requireStaff — D-06`) |
+| API pública do legado (A-13, D-10, A-003-01) | `app/api/main/emergencies/route.ts`, `app/api/main/emergencies/[id]/route.ts` (7 campos, URLs absolutas, 405 nos outros métodos) |
+| 7 marcadores padrão 48×48 (D-003-03) | `public/static/images/markers/*.png`, gerados por `scripts/generate-markers.mjs` (sem dependência nova) |
+| Telas (Administración) | `app/(app)/(admin)/main_emergencytypes/` (lista, `new`, `[id]/edit`), `components/emergency-types/` (lista com edição em linha e "Guardar" único — A-003-03; formulário com `file (imagen)`; edição com `AlertDialog`) |
+| Menu | `lib/navigation.ts`: uma linha `main_emergencytypes` em "administracion", `requiresStaff: true` |
+| Fundação (A-003-07) | `components/app-shell/app-shell.tsx` e `app-sidebar.tsx`: barra lateral lê a URL dentro de `<Suspense>` |
+
+### Achado novo nesta etapa
+
+- **A-003-07** (registrado em `decisoes.md`): o `next build` falhava em qualquer rota com segmento dinâmico
+  porque a barra lateral da 001 chama `usePathname()` fora de `<Suspense>` com `cacheComponents`.
+  Correção na raiz (`AppShell` com `Suspense` e `AppSidebarView` sem item ativo como fallback). Nenhuma
+  decisão nova `D-003-NN` foi necessária.
+
+### Testes por cenário (`specs/main-emergencytypes/spec.md`)
+
+| Cenário | Onde | Resultado |
+|---|---|---|
+| Valores por defecto | `tests/api/emergency-types.test.ts` | passa |
+| Color fuera de la lista | `tests/api/emergency-types.test.ts` | passa |
+| Abrir la lista | `tests/e2e/emergency-types.spec.ts` (1366 e 390) | passa |
+| Lista vacía | e2e | passa |
+| Guardar cambios en la lista | e2e (conta 1 `PATCH` `{"area1":50}`) | passa |
+| Error en una celda | e2e | passa |
+| Guardar un tipo válido | API + e2e | passa |
+| Guardar sin un campo obligatorio | API + e2e | passa |
+| Archivo que no es imagen | API | passa |
+| Archivo demasiado grande | API | passa |
+| Servir un archivo subido | API (`tests/api/emergency-types-public.test.ts`) + e2e | passa |
+| Ruta fuera de la carpeta | API + e2e (HTTP real `/media/..%2F..%2F.env`) | passa |
+| Modificar un tipo | API + e2e (`PATCH` só `{"markerColor":"orange"}`) | passa |
+| Reemplazar el icono | API + e2e | passa |
+| Eliminar con confirmación | API + e2e | passa |
+| Cancelar la eliminación | e2e (nenhuma requisição de escrita) | passa |
+| Búsqueda por nombre | API | passa |
+| Edición parcial por JSON | API | passa |
+| Tipo inexistente | API | passa |
+| Usuario sin rol de personal | parte de navegação: `tests/api/emergency-types-access.test.ts` e `tests/unit/emergency-types.test.ts` (passa); parte da API (403): **pulada** (`describe.skipIf(!existsSync("lib/auth/guards.ts"))`) | navegação passa; API pulada |
+| Sin sesión | `tests/api/emergency-types-access.test.ts` | **pulado** (sem `lib/auth/guards.ts`) |
+| Lista pública | API + e2e (com e sem barra final) | passa |
+| Detalle inexistente | API + e2e | passa |
+| Escritura en la API pública | API + e2e | passa |
+| Marcador por defecto | unit + e2e (`GET /static/images/markers/orange.png` → 200 `image/png`) | passa |
+
+Os 2 testes pulados viram vermelhos depois do merge com a 035 até cada handler chamar a guarda (D-003-05).
+O de 403 substitui só `lib/auth/guards` (usuário sem personal) e exige que o handler responda 403; o de
+401 é real (sem sessão nenhuma). Os nomes das funções da 035 usados no `doMock` (`requireApiUser`,
+`requireStaff`) vêm do `design.md` da 035; se ela exportar outros nomes, ajustar ali junto com a fiação.
+
+### Executado
+
+| Comando | Resultado |
+|---|---|
+| `npm test` | 14 arquivos, 90 passaram, 2 pulados (os de acesso da API, D-003-05) |
+| `npx playwright test tests/e2e/emergency-types.spec.ts` | 18 passaram, 16 pulados de propósito (cenários só de 1366 px) |
+| `npm run test:e2e` (suíte toda, com `npm run build` de produção no webServer) | 26 passaram, 20 pulados de propósito por tamanho de tela |
+| `npx next build` | verde (rotas `/main_emergencytypes/[id]/edit` como prerender parcial) |
+| `npm run typecheck` · `npm run lint` · `git diff --check` | sem erros |
+| `openspec validate 003-main-emergencytypes --strict` (via `npx @fission-ai/openspec`) | `Change '003-main-emergencytypes' is valid` |
+| `prisma migrate dev --name 003_main_emergencytypes` em sqlite temporário | migração criada; os testes aplicam com `migrate deploy` |
+
+Prints em `orquestracao/003/`: `lista-1366.png`, `lista-390.png`, `formulario-1366.png`, `formulario-390.png`.
+
+### Não executado / observações
+
+- Guarda de pessoal não aplicada (035 não juntada): cada handler da API de tela tem `// TODO(035): requireStaff`;
+  a lista de rotas públicas da 035 (`/api/main/emergencies`, `/media/`) também fica para quando ela existir.
+  O item de menu não aparece na tela hoje porque o layout chama `getNavigation(null)` até a 035.
+- RNC MCP não consultado nesta etapa: a evidência do legado já estava em `orquestracao/003/evidencia.md`
+  (Preparar) e nenhuma regra `RK-…` é desta change.
+- Barra final na API pública: o e2e confirma o mesmo corpo com e sem `/`, mas não verifiquei se o Next
+  responde com redirecionamento 308 antes (o cliente de teste segue redirecionamentos).
+- `q` usa `contains` do Prisma no sqlite (`LIKE`): sem distinção de maiúsculas só para letras ASCII.
+- O texto do seletor de arquivo ("Choose File") é do navegador e segue o idioma dele.
+- Imagem Docker não reconstruída nesta change (o `MEDIA_ROOT` como volume é da 034).
+- `tests/unit/navigation.test.ts` da 001: a asserção `NAV_ITEMS` vazio virou "sem itens proibidos" porque a
+  003 acrescenta o primeiro item.

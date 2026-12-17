@@ -17,7 +17,16 @@ describe("Requirement: Configuración por entorno", () => {
       DATABASE_URL: "file:./data/fauna.db",
       APP_BASE_URL: "http://localhost:3000",
       PORT: 3000,
+      MEDIA_ROOT: "./data/media",
     });
+  });
+
+  it("MEDIA_ROOT opcional: sin la variable, ./data/media (003, D-003-01)", () => {
+    const env = loadEnv({ DATABASE_URL: "file:x.db", APP_BASE_URL: "http://localhost:3000" });
+    expect(env.MEDIA_ROOT).toBe("./data/media");
+    expect(loadEnv({ DATABASE_URL: "file:x.db", APP_BASE_URL: "http://localhost:3000", MEDIA_ROOT: "/srv/media" }).MEDIA_ROOT).toBe(
+      "/srv/media",
+    );
   });
 
   it("APP_BASE_URL inválida se nombra", () => {

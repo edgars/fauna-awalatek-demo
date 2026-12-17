@@ -1,9 +1,9 @@
 {
   "change": "003-main-emergencytypes",
   "branch": "change/003",
-  "etapa": "preparar",
-  "situacao": "preparada",
-  "tentativas": 0,
+  "etapa": "implementar",
+  "situacao": "implementada",
+  "tentativas": 1,
   "commitInicial": "682ae76",
   "historico": [
     {
@@ -18,6 +18,21 @@
       "situacao": "concluida",
       "validacao": "openspec validate 003-main-emergencytypes --strict: valid",
       "decisoes": "orquestracao/003/decisoes.md (A-003-01..06, D-003-01..05)"
+    },
+    {
+      "etapa": "implementar",
+      "data": "2026-12-17",
+      "situacao": "iniciada",
+      "tentativa": 1
+    },
+    {
+      "etapa": "implementar",
+      "data": "2026-12-17",
+      "situacao": "concluida",
+      "tentativa": 1,
+      "testes": "npm test 90 ok/2 pulados (D-003-05); e2e 26 ok/20 pulados por tela; typecheck, lint, build ok",
+      "relatorio": "orquestracao/003/relatorio.md",
+      "achados": "A-003-07"
     }
   ]
 }

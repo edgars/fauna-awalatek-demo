@@ -2,10 +2,14 @@ import { z } from "zod";
 
 // Configuración por entorno (spec app-shell › Configuración por entorno).
 // Cada change añade aquí sus variables y las documenta en `.env.example`.
+export const DEFAULT_MEDIA_ROOT = "./data/media";
+
 const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
   APP_BASE_URL: z.url(),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  // 003 (D-003-01): carpeta de archivos subidos, servida en /media/.
+  MEDIA_ROOT: z.string().min(1).default(DEFAULT_MEDIA_ROOT),
 });
 
 export type Env = z.infer<typeof envSchema>;

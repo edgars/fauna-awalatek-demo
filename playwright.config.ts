@@ -25,6 +25,8 @@ export default defineConfig({
       PORT: String(PORT),
       DATABASE_URL: `file:./${E2E_DB_FILE}`,
       APP_BASE_URL: BASE_URL,
+      // 003: archivos subidos de la ejecución, dentro de la carpeta temporal.
+      MEDIA_ROOT: "tests/.tmp/media",
       PRISMA_HIDE_UPDATE_MESSAGE: "1",
       NEXT_TELEMETRY_DISABLED: "1",
     },
