@@ -1,25 +1,24 @@
-# Segunda revisión de 003-main-emergencytypes
+# Tercera revisión de 003-main-emergencytypes
 
-**Resultado: `corrigir`.** Intento 2 de 3 según `orquestracao/003/estado.json:6`. Diff revisado desde `682ae76` hasta `8cdb9a9` en `change/003`. La primera revisión está en `0915491`.
+**Resultado: `aprovado`.** Intento 3 de 3 según `orquestracao/003/estado.json:6`. Revisado el diff de `682ae76` a `a94b4b3` en `change/003`. Las revisiones anteriores están en `0915491` y `0ec228c`.
 
-## Hallazgo bloqueante
+## Paginación y guardado
 
-**P2. El guardado de una fila puede deshacer un cambio de página.**
+El hallazgo de la segunda revisión queda cerrado. `components/emergency-types/emergency-types-list.tsx:240` desactiva la paginación durante el guardado y su callback impide cambios mientras la operación está en curso. El cargador comprueba que la respuesta corresponde a la página actual antes de actualizar la lista (`:84`). El nuevo parámetro de `PaginationBar` es opcional y conserva el comportamiento de los demás llamadores (`components/data/pagination-bar.tsx:14`).
 
-En `components/emergency-types/emergency-types-list.tsx:151`, el guardado llama al `load()` que capturó antes del envío. Ese cargador usa la página de ese momento (`:78`–`:92`). El paginador sigue disponible durante el envío (`:234`–`:244`) y permite cargar otra página. Cuando termina el PATCH, la recarga anterior puede sobrescribir las filas de la página recién elegida.
+Los dos casos E2E de `tests/e2e/emergency-types.spec.ts:205` pasaron contra la aplicación compilada, con 101 tipos en SQLite de prueba. La primera página se mantuvo mientras estaba pendiente la escritura y, al terminar el guardado, la navegación volvió a estar disponible y conservó la segunda página. Los dos casos se ejecutaron en serie, con los registros que prepara el primero.
 
-Lo reproduje con un test de componente temporal y respuestas controladas para una lista de 101 registros. Abrí la página 1, edité una fila, dejé el PATCH pendiente y pasé a la página 2. Al completar el PATCH, las consultas habían pedido las páginas 1, 2 y 1, y la lista pasó de «Página 2 de 2» a «Página 1 de 2».
+## Especificación, decisiones y legado
 
-La página visible debe seguir siendo la elegida después del guardado. Si se bloquea la paginación durante el envío, el cambio de página debe estar disponible al concluir. La prueba añadida en `tests/e2e/emergency-types.spec.ts:174` comprueba el bloqueo de las celdas con dos registros en una página. Falta cubrir el guardado con más de una página. Referencia: requisitos de lista paginada y edición en `openspec/changes/003-main-emergencytypes/specs/main-emergencytypes/spec.md:22` y `:34`.
-
-## Correcciones anteriores y decisiones
-
-- **Permisos.** Los cinco handlers llaman al mismo punto de integración y las pruebas de `tests/api/emergency-types-access.test.ts:86` recorren los cinco con y sin sesión y con los roles previstos. Los E2E preparan un contexto de personal y otro anónimo por separado (`tests/e2e/emergency-types.spec.ts:12`). La guarda efectiva sigue pendiente de la 035 conforme a D-003-05. La omisión en esta rama está prevista por esa decisión.
-- **Edición.** Las celdas se desactivan durante el envío y solo se retiran los borradores de las filas guardadas. El problema restante afecta al cambio de página durante la misma operación.
-- **Archivos.** `lib/media.ts:135`–`:155` elimina el archivo si falla la escritura o el cierre. Los dos tests de `tests/api/emergency-types-cleanup.test.ts:36` pasaron, incluido el fallo en el segundo archivo con reversión del alta y limpieza del primero.
-- **Legado y spec.** `main/admin.py:10`–`:13` confirma las columnas y la edición directa. `main/models.py:38`–`:84` confirma los campos, las siete opciones y las imágenes de marcador. `main/serializers.py:27`–`:30` confirma los siete campos públicos. No hay cambios posteriores a la primera revisión en las specs ni en D-003-01 a D-003-05. Las opciones A de D-003-01 a D-003-04 mantienen el respaldo documentado en `0915491`. La cobertura de D-003-05 se amplió a los cinco handlers y su verificación efectiva depende de la 035.
+- `main/admin.py:10`–`:13` confirma las columnas y la edición directa. `main/api.py:31`–`:35` y `main/serializers.py:27`–`:30` confirman el acceso público de solo lectura y los siete campos. El tratamiento de `RK-2dea2db73161` sigue asignado a la 017 en D-21.
+- D-003-01 a D-003-04 mantienen el respaldo documentado en la primera revisión. La tercera implementación conserva las especificaciones y las decisiones vigentes. El bloqueo temporal del paginador satisface los requisitos de lista paginada y edición en línea.
+- D-003-05 permite aplazar la guarda efectiva hasta integrar la 035. Los cinco handlers administrativos pasan por el mismo punto de integración y los tres casos de acceso quedan condicionados a la presencia de la 035. Su ejecución con la guarda real queda pendiente de esa integración.
+- Las correcciones para conservar los cambios de la lista y limpiar archivos tras un fallo se mantienen. Los dos casos de limpieza de `tests/api/emergency-types-cleanup.test.ts:36` pasaron en la suite.
 
 ## Verificación
 
-- La suite versionada de Vitest pasó con 92 pruebas aprobadas y 3 pruebas de acceso omitidas por la condición de la 035. La prueba temporal de paginación reprodujo el hallazgo.
-- `openspec validate 003-main-emergencytypes --strict` y `git diff --check 682ae76..8cdb9a9` pasaron. La ejecución E2E de navegador quedó fuera de esta revisión.
+- `npm test`: 92 pruebas aprobadas y 3 de acceso omitidas por la condición de la 035.
+- Playwright con Chrome del entorno: los 2 casos de paginación aprobados en escritorio a 1366 px. La ejecución de navegador se limitó a esos casos.
+- `openspec validate 003-main-emergencytypes --strict` y `git diff --check 682ae76..a94b4b3` pasaron.
+
+La revisión no encontró defectos que impidan el avance de la change.
