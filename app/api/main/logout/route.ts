@@ -17,7 +17,9 @@ export const POST = withApi(
       const token = body.refresh_token;
       if (typeof token !== "string") throw new Error("refresh_token ausente");
       const claims = await verifyRefresh(token, db);
-      await blacklist(claims.jti, db);
+      // 200 solo si esta petición revocó el refresh; si un logout o una rotación concurrentes
+      // lo revocaron entre la verificación y aquí, es un token ya en blacklist → 400.
+      if (!(await blacklist(claims.jti, db))) throw new Error("refresh ya revocado");
     } catch {
       return new Response(null, { status: 400 });
     }

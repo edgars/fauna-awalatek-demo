@@ -1,4 +1,35 @@
-# Relatório — Implementar 035-auth-and-access (tentativa 2)
+# Relatório — Implementar 035-auth-and-access (tentativa 3)
+
+Data: 2026-12-17 · Branch: `change/035` · Corrige `orquestracao/035/revisao.md` (revisão 2, `5003d22`).
+
+## Item da reprovação
+
+| Item | Correção | Teste que falhava antes |
+|---|---|---|
+| Logout podia responder 200 sem ter revogado o refresh (outro logout ou rotação o revogava entre a verificação e o `blacklist`) | `blacklist` em `lib/auth/jwt.ts` agora devolve `true` só quando a sua própria atualização condicional (`blacklistedAt: null` → agora) mudou uma linha. `app/api/main/logout/route.ts` responde 200 só nesse caso; com 0 linhas cai no `400` sem corpo, como token já na blacklist. | `tests/api/auth/logout-concurrency.test.ts` › "Scenario: Logout con token inválido (revocado por otra petición entre verificar y revocar)": intercalação determinística (outra revogação logo depois da verificação); antes 200, agora 400 sem corpo. › "blacklist informa si revocó": antes `undefined`, agora `true` / `false`. |
+
+Testes de apoio no mesmo arquivo (passavam antes também, porque as rotas não chegam a se intercalar no sqlite dos testes): três logouts simultâneos → `200, 400, 400`; logout e rotação simultâneos → só um 200.
+
+O comportamento concorrente de `RefreshToken.blacklist()` da biblioteca do legado continua não verificado (código da biblioteca fora dos arquivos retidos).
+
+## Executado
+
+| Comando | Resultado |
+|---|---|
+| `npx vitest run` | 15 arquivos, **105/105** |
+| `npx playwright test` (build de produção, 1366 e 390 px) | **27 passed**, 5 skipped (por viewport) |
+| `npm run typecheck` | ok |
+| `npx eslint` | ok |
+| `openspec validate 035-auth-and-access --strict` | valid |
+
+## Não executado / não verificado
+
+- `getRule` pelo MCP nesta etapa: não chamado (as revisões 1 e 2 conferiram as quatro RK no legado); task 6.2 segue como antes.
+- Pendências anteriores sem mudança: texto em espanhol das mensagens das bibliotecas (D-035-01), formato real do app (D-035-02), `create-superuser` na imagem Docker (034).
+
+---
+
+## Tentativa 2
 
 Data: 2026-12-17 · Branch: `change/035` · Corrige `orquestracao/035/revisao.md` (revisão 1, `2f84c34`).
 

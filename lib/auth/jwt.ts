@@ -136,9 +136,16 @@ export async function verifyRefresh(token: string, db: PrismaClient = getDb(), n
   return claims;
 }
 
-/** Pone el refresh en la blacklist (idempotente). */
-export async function blacklist(jti: string, db: PrismaClient = getDb()): Promise<void> {
-  await db.authRefreshToken.updateMany({ where: { jti, blacklistedAt: null }, data: { blacklistedAt: new Date() } });
+/**
+ * Pone el refresh en la blacklist. Devuelve `true` solo si esta llamada lo revocó (una sola
+ * sentencia condicional: si otra petición lo revocó antes, `false`; revisión 2).
+ */
+export async function blacklist(jti: string, db: PrismaClient = getDb()): Promise<boolean> {
+  const result = await db.authRefreshToken.updateMany({
+    where: { jti, blacklistedAt: null },
+    data: { blacklistedAt: new Date() },
+  });
+  return result.count === 1;
 }
 
 /** Respuesta 452 `"token_not_valid"` del handler de excepciones del legado. */
