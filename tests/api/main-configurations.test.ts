@@ -5,6 +5,14 @@ import { jsonRequest, seedConfigurations } from "../helpers/main-configurations"
 import * as collection from "@/app/api/main_configurations/route";
 import * as member from "@/app/api/main_configurations/[id]/route";
 
+// Camino autorizado: simula un administrador verificado (la guarda real niega todo hasta la 035,
+// D-002-05; ver tests/api/main-configurations-access.test.ts).
+vi.mock("@/lib/api/admin-guard", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/admin-guard")>()),
+  hasAdminAccess: async () => true,
+  assertAdminApi: vi.fn(async () => undefined),
+}));
+
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 
 let db: TestDb;
@@ -12,7 +20,9 @@ beforeEach(() => {
   db = createTestDb();
 });
 afterEach(async () => {
-  vi.restoreAllMocks();
+  const guard = await import("@/lib/api/admin-guard");
+  vi.mocked(guard.assertAdminApi).mockReset();
+  vi.mocked(guard.assertAdminApi).mockResolvedValue(undefined);
   await db.cleanup();
 });
 
@@ -130,7 +140,9 @@ describe("Requirement: Acceso de administración a la API de pantalla", () => {
   it("Scenario: Todas las rutas pasan por el punto de acceso", async () => {
     const guard = await import("@/lib/api/admin-guard");
     const { ApiError } = await import("@/lib/api/errors");
-    const spy = vi.spyOn(guard, "assertAdminApi").mockRejectedValue(new ApiError(403, { detail: "Prohibido." }));
+    const spy = vi.mocked(guard.assertAdminApi);
+    spy.mockClear();
+    spy.mockRejectedValue(new ApiError(403, { detail: "Prohibido." }));
     await seedConfigurations([{ id: 1, key: "PROXIMITY_DISTANCE", value: "50" }]);
     const responses = await Promise.all([
       collection.GET(jsonRequest("GET", "/api/main_configurations")),

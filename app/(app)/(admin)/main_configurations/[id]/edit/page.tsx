@@ -1,11 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { LoadingState } from "@/components/states/loading-state";
-import { getDb } from "@/lib/db";
-import { configurationSelect } from "@/lib/main-configurations/schema";
-import { ConfigurationForm } from "../../_components/configuration-form";
+import { EditConfiguration } from "../../_components/guarded-forms";
 
 export const metadata: Metadata = { title: "Editar configuración" };
 
@@ -29,15 +26,4 @@ export default function EditConfigurationPage({ params }: PageProps<"/main_confi
       </Suspense>
     </>
   );
-}
-
-async function EditConfiguration({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  if (!/^\d+$/.test(id) || !Number.isSafeInteger(Number(id))) notFound();
-  const configuration = await getDb().mainConfiguration.findUnique({
-    where: { id: Number(id) },
-    select: configurationSelect,
-  });
-  if (!configuration) notFound();
-  return <ConfigurationForm key={configuration.id} configuration={configuration} />;
 }

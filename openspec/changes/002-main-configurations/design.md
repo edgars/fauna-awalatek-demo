@@ -78,7 +78,8 @@ Construida con `withApi` de la 001 (errores DRF, guarda de escritura por `Origin
   devuelve `false` solo si el valor es exactamente `"OFF"`; ausente u otro valor → `true`.
   `// TODO(review): D-17 comportamiento ON/OFF`.
 - `getProximityDistanceMeters(): Promise<number>` — `PROXIMITY_DISTANCE` en metros: entero tras
-  `trim` (`/^-?\d+$/`); ausente o no entero → `50`. `// TODO(review): D-002-03`.
+  la sintaxis de `int(str)` de Python del legado (espacios en los extremos, signo `+`/`-`, dígitos
+  con `_` simple entre ellos; A-002-08); ausente o no entero → `50`. `// TODO(review): D-002-03`.
 - Constantes exportadas: `ONLY_EMERGENCIES_WITHIN_ZONE`, `PROXIMITY_DISTANCE`,
   `DEFAULT_PROXIMITY_DISTANCE = 50`.
 

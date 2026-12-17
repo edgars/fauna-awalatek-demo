@@ -13,6 +13,14 @@ vi.mock("next/navigation", () => ({
 }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
+// Camino autorizado: simula un administrador verificado (la guarda real niega todo hasta la 035,
+// D-002-05; ver tests/api/main-configurations-access.test.ts).
+vi.mock("@/lib/api/admin-guard", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/admin-guard")>()),
+  hasAdminAccess: async () => true,
+  assertAdminApi: vi.fn(async () => undefined),
+}));
+
 
 import MainConfigurationsPage from "@/app/(app)/(admin)/main_configurations/page";
 import { ConfigurationForm } from "@/app/(app)/(admin)/main_configurations/_components/configuration-form";

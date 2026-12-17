@@ -141,3 +141,33 @@ Etapa Preparar, 2026-12-17, branch `change/002` a partir de `build/volund` (682a
 **Linha para o config.yaml:** D-002-04 Página com rota dinâmica usa `export const instant = false` (a barra lateral da 001 lê usePathname fora de Suspense); correção na fundação fica como sugestão.
 
 **Revisão do João:** pendente
+
+## Correções da revisão 1 (Implementar, tentativa 2, 2026-12-17)
+
+### D-002-05 — Enquanto não houver verificação de identidade, a API e as telas de administração negam (substitui a D-002-01)
+
+- Change: 002-main-configurations · Achados: A-07, revisão 1 item 1 · Data: 2026-12-17
+- Impacto: alto · Confiança: alta
+- Depende de: D-06, D-04 · Substitui: D-002-01 · Commit: —
+
+**Cenário:** Na `build/volund`, sem a 035, qualquer chamada `POST /api/main_configurations` com `{"key": "PROXIMITY_DISTANCE", "value": "5000"}` gravava, porque `assertAdminApi` sempre deixava passar. A D-06 (em vigor) diz que o grupo "Administración" é gravável só por `is_staff`/`is_superuser`; no legado só o `/admin/` (staff) escreve nessa tabela.
+
+**Evidência:** revisão 1 (`orquestracao/002/revisao.md`, item 1); legado `main/admin.py:5`, `main/api.py:25` (só leitura pública); `openspec/config.yaml` D-06; design da 035 ("Sin ninguna [credencial]: `401`").
+
+**Opções**
+- [x] **A (recomendo):** `assertAdminApi` nega com `401 {"detail": "Las credenciales de autenticación no se proveyeron."}` até a 035 ligar `requireStaff`; as telas de alta e edição mostram "No tienes acceso a esta sección." pelo mesmo ponto (`hasAdminAccess`, hoje `false`); a lista mostra o mesmo estado pelo 401 da API; a API pública continua sem login ← **escolhida**
+- [ ] **B:** manter a escrita aberta até a 035 (D-002-01 A)
+- [ ] **C:** marcar a 002 como bloqueada até a 035 ser arquivada
+
+**Por que A:** é a única que cumpre a D-06, já em vigor, sem parar a change. O custo é que, até a 035, ninguém usa as telas de Configuraciones na `build/volund` (sem dados reais, sem deploy até a 034).
+
+**Se trocar depois:** a change que liga a 035 troca só o corpo de `hasAdminAccess`/`assertAdminApi` em `lib/api/admin-guard.ts` por `requireStaff` (401 sem sessão, 403 sem `is_staff`/`is_superuser`) e acrescenta os testes de acesso permitido com a guarda real; rotas e telas não mudam.
+
+**Linha para o config.yaml:** D-002-05 (substitui D-002-01) `assertAdminApi`/`hasAdminAccess` (lib/api/admin-guard.ts) negam (401 / "No tienes acceso a esta sección.") até a change seguinte à 035 ligar `requireStaff` (401/403) nesse ponto único; API pública de configurações segue sem login.
+
+**Revisão do João:** pendente
+
+### A-002-08 — `PROXIMITY_DISTANCE` com inteiro que o `int()` do Python aceita virava 50
+- Evidência: revisão 1, item 2; legado `maps/models.py:78` `int(config.value)`: em Python `int("+120") == 120`, `int("1_200") == 1200`, `int(" 7 ") == 7`; dígitos Unicode decimais também são aceitos.
+- Pacote: `design.md` com `/^-?\d+$/`, que recusava `+120` e `1_200`.
+- Correção: o leitor segue a sintaxe de `int(str)` do Python (espaços nas pontas, sinal `+`/`-` opcional, dígitos decimais com `_` simples entre eles); só o que o legado recusaria (ou a chave ausente) vale 50 (D-002-03). Linha do `design.md` ajustada (não é spec).

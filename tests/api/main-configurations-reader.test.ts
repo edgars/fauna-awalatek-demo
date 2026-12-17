@@ -45,6 +45,31 @@ describe("Requirement: Lectura de las claves de validación de reportes", () => 
     expect(await getProximityDistanceMeters()).toBe(300);
   });
 
+  it("A-002-08: enteros que acepta int() de Python mantienen su valor; lo demás vale 50", async () => {
+    const cases: Array<[string, number]> = [
+      ["+120", 120],
+      ["1_200", 1200],
+      ["-5", -5],
+      ["007", 7],
+      ["\t+1_0_0\n", 100],
+      ["\u0661\u0662\u0660", 120],
+      ["1__200", 50],
+      ["_120", 50],
+      ["120_", 50],
+      ["+", 50],
+      ["", 50],
+      ["12.5", 50],
+      ["1e3", 50],
+      ["0x10", 50],
+      ["+-1", 50],
+      ["1 200", 50],
+    ];
+    for (const [value, expected] of cases) {
+      await setOnly("PROXIMITY_DISTANCE", value);
+      expect({ value, meters: await getProximityDistanceMeters() }).toEqual({ value, meters: expected });
+    }
+  });
+
   it("Scenario: Clave repetida", async () => {
     await seedConfigurations([
       { id: 7, key: "PROXIMITY_DISTANCE", value: "200" },
