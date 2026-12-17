@@ -113,3 +113,31 @@ Etapa Preparar, 2026-12-17, branch `change/002` a partir de `build/volund` (682a
 **Linha para o config.yaml:** D-002-03 PROXIMITY_DISTANCE não inteiro vale 50, como a chave ausente (TODO(review)).
 
 **Revisão do João:** pendente
+
+## Achados e decisões da etapa Implementar (2026-12-17)
+
+### A-002-07 — Teste da 001 exigia o registro de navegação vazio
+- Evidência: `tests/unit/navigation.test.ts` "registro de la 001 vacío y sin ítems prohibidos" fazia `expect(NAV_ITEMS).toEqual([])`; o próprio `lib/navigation.ts` manda cada change acrescentar seu item, então o teste quebra na primeira change com item (esta).
+- Correção: o teste passa a cobrir o que continua valendo para todas as changes (sem itens proibidos, ids únicos, todo item de "Administración" com `requiresStaff`). Só essa asserção foi trocada. Observação para o Juntar: 003 e 035 podem ter mexido na mesma linha; manter a versão que não exige registro vazio.
+
+### D-002-04 — Tela de edição com rota dinâmica: `instant = false` na própria página
+- Change: 002-main-configurations · Achados: — · Data: 2026-12-17
+- Impacto: baixo · Confiança: alta
+- Depende de: nenhuma · Commit: —
+
+**Cenário:** `/main_configurations/7/edit` é a primeira rota com parâmetro do app. No `next build` (com `cacheComponents` da 001) o pré-render falha: a barra lateral da 001 (`components/app-shell/app-sidebar.tsx`) lê `usePathname()` fora de `Suspense`, e numa rota com parâmetro esse valor só existe na requisição.
+
+**Evidência:** saída do `npm run build` ("Next.js encountered URL data in a Client Component outside of Suspense", `app-sidebar.tsx:28`); `node_modules/next/dist/docs/messages/blocking-prerender-client-hook.md` (duas correções: `Suspense` em volta do hook, ou `export const instant = false` na página).
+
+**Opções**
+- [x] **A (recomendo):** `export const instant = false` só em `app/(app)/(admin)/main_configurations/[id]/edit/page.tsx`; a página renderiza por requisição e a navegação espera a resposta; arquivos compartilhados intocados ← **escolhida**
+- [ ] **B:** envolver em `Suspense` a leitura de `usePathname` na barra lateral da 001 (arquivo compartilhado por todas as changes do grupo)
+- [ ] **C:** `instant = false` no layout `(app)`, valendo para todas as telas
+
+**Por que A:** é a menor mudança e não toca arquivo compartilhado enquanto 003 e 035 mexem no mesmo app. O custo é que cada change com rota `[id]` repete a linha, e a edição não tem casca estática (tela de administração, sem impacto para quem usa). Sugestão para o Planejar: uma correção na fundação (opção B) depois do grupo, que permite remover a linha.
+
+**Se trocar depois:** aplicar B na barra lateral e apagar a linha `instant` da página; nada mais muda.
+
+**Linha para o config.yaml:** D-002-04 Página com rota dinâmica usa `export const instant = false` (a barra lateral da 001 lê usePathname fora de Suspense); correção na fundação fica como sugestão.
+
+**Revisão do João:** pendente

@@ -43,8 +43,9 @@ describe("Requirement: Navegación", () => {
     expect(groups[1].items.map((i) => i.label)).toEqual(["Ámbitos", "Ciudades", "Zonas"]);
   });
 
-  it("registro de la 001 vacío y sin ítems prohibidos", () => {
-    expect(NAV_ITEMS).toEqual([]);
+  it("registro sin ítems prohibidos; ids únicos y Administración siempre requiresStaff", () => {
+    expect(new Set(NAV_ITEMS.map((i) => i.id)).size).toBe(NAV_ITEMS.length);
+    expect(NAV_ITEMS.filter((i) => i.group === "administracion" && !i.requiresStaff)).toEqual([]);
     expect(NAV_GROUPS.map((g) => g.label)).toEqual([null, "Administración"]);
     const forbidden = ["Reportes", "Products", "Configuración", "Perfil"];
     expect(NAV_ITEMS.filter((i) => forbidden.includes(i.label))).toEqual([]);

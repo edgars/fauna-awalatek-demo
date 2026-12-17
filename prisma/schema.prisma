@@ -10,3 +10,13 @@ generator client {
 datasource db {
   provider = "sqlite"
 }
+
+// 002-main-configurations: pares clave/valor del legado (`main_configuration`). Sin @unique en
+// `key`, como el legado (D-002-02); longitud máx. 200 validada en la app (A-002-02).
+model MainConfiguration {
+  id    Int    @id @default(autoincrement())
+  key   String
+  value String
+
+  @@map("main_configuration")
+}
