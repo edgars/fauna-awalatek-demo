@@ -174,3 +174,57 @@ describe("Lookup sin nombre resoluble (revisión 1, ítem 2)", () => {
     expect(changes).toEqual([42]);
   });
 });
+
+describe("Lookup con cambio de valor (revisión 2, ítem 2)", () => {
+  function stubCountries() {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const byId: Record<string, string> = { "1": "Colombia", "2": "Ecuador" };
+        const match = /\/api\/main_countries\/(\d+)/.exec(url);
+        if (match) return new Response(JSON.stringify({ id: Number(match[1]), name: byId[match[1]] }), { status: 200 });
+        return new Response(
+          JSON.stringify({ items: [{ id: 1, name: "Colombia" }, { id: 2, name: "Ecuador" }], total: 2, page: 1, size: 20 }),
+          { status: 200 },
+        );
+      }),
+    );
+  }
+
+  it("muestra el rótulo del valor actual cuando cambian value y selectedLabel", () => {
+    stubCountries();
+    const { rerender } = render(
+      <Lookup id="country" label="País" endpoint="/api/main_countries" value={1} selectedLabel="Colombia" onChange={() => undefined} />,
+    );
+    const trigger = screen.getByRole("combobox", { name: /País/ });
+    expect(trigger).toHaveTextContent("Colombia");
+    rerender(
+      <Lookup id="country" label="País" endpoint="/api/main_countries" value={2} selectedLabel="Ecuador" onChange={() => undefined} />,
+    );
+    expect(trigger).toHaveTextContent("Ecuador");
+    expect(trigger).not.toHaveTextContent("Colombia");
+  });
+
+  it("tras elegir una opción, un nuevo valor externo muestra su propio nombre", async () => {
+    stubCountries();
+    function Harness() {
+      const [value, setValue] = useState<string | number | null>(null);
+      return (
+        <>
+          <Lookup id="country" label="País" endpoint="/api/main_countries" value={value} onChange={(id) => setValue(id)} />
+          <button type="button" onClick={() => setValue(2)}>
+            Restablecer
+          </button>
+        </>
+      );
+    }
+    render(<Harness />);
+    const trigger = screen.getByRole("combobox", { name: /País/ });
+    await userEvent.click(trigger);
+    await userEvent.click(await screen.findByText("Colombia"));
+    await waitFor(() => expect(trigger).toHaveTextContent("Colombia"));
+    await userEvent.click(screen.getByRole("button", { name: "Restablecer" }));
+    await waitFor(() => expect(trigger).toHaveTextContent("Ecuador"));
+    expect(trigger).not.toHaveTextContent("Colombia");
+  });
+});

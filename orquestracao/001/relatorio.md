@@ -1,5 +1,31 @@
 # Relatório — Implementar — 001-project-foundation
 
+## Tentativa 3 — correção da revisão 2 (2026-12-17)
+
+Base: `orquestracao/001/revisao.md` (revisão 2, resultado "corregir", 2 achados bloqueantes). Cada item ganhou teste que falhou antes da correção e passa agora. Achado A-001-14.
+
+| Item da revisão | Teste (falhou antes, passa agora) | Correção |
+|---|---|---|
+| 1. `/api/health` devolvia 200 com migração falha | `tests/e2e/startup.spec.ts` › "Scenario: Base de datos inaccesible (migración fallida)": cria um SQLite descartável com uma migração falha registrada em `_prisma_migrations` (P3009 no `prisma migrate deploy`) e sobe `npm run start`. Antes (rota antiga, rodado nesta tentativa): `Expected: 503, Received: 200`. Agora: `/api/health` → `503 {"status":"error"}` e `/` → 503. O cenário do arquivo inacessível continua passando. | `app/api/health/route.ts`: com `DB_UNAVAILABLE=1` (qualquer falha de migração no arranque) responde 503 antes do `SELECT 1`. `scripts/start.mjs`: só comentário e mensagem de log atualizados. |
+| 2. Seletor mantinha o nome do registro anterior ao trocar o valor | `tests/components/form.test.tsx` › "Lookup con cambio de valor (revisión 2, ítem 2)": (a) mesma instância de `value=1/"Colombia"` para `value=2/"Ecuador"`; (b) escolher "Colombia" e depois o pai trocar o valor para 2 sem rótulo. Antes: os dois mostravam "Colombia". Agora: "Ecuador". | `components/form/lookup.tsx`: o rótulo escolhido fica guardado com o id escolhido e só vale enquanto `value` for esse id; senão usa `selectedLabel` ou busca o nome do valor atual. `MultiSelect` não tem esse estado (é controlado pela lista com rótulos) e não mudou. |
+
+### Executado na tentativa 3
+
+| Comando | Resultado |
+|---|---|
+| `npm test` | 9 arquivos, 49 testes, todos passando (47 anteriores + 2 novos) |
+| `npx playwright test tests/e2e/startup.spec.ts --project desktop-1366` com a rota antiga | 1 passou, 1 falhou (`Received: 200`): prova do item 1 |
+| `npm run test:e2e` (com build de produção no webServer) | 8 passaram, 4 pulados de propósito por tamanho de tela |
+| `npm run typecheck` · `npm run lint` · `git diff --check` | sem erros |
+| `openspec validate 001-project-foundation --strict` | válida |
+
+### Não executado / observações da tentativa 3
+
+- Imagem Docker não reconstruída nesta tentativa (disco com 5 GB livres). O contêiner usa o mesmo `scripts/start.mjs` e a mesma rota cobertos pelo e2e; a checagem de Docker da tentativa 2 continua sendo a última feita.
+- D-001-03 (edição parcial persistida em SQLite): mantida como observação não bloqueante, como na revisão 2; fica para a primeira change com tabela (035).
+
+---
+
 ## Tentativa 2 — correção da revisão 1 (2026-12-17)
 
 Base: `orquestracao/001/revisao.md` (resultado "corregir", 3 achados bloqueantes). Cada item ganhou um teste que falhava antes da correção.

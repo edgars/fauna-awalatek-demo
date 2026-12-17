@@ -47,9 +47,12 @@ export function Lookup({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [picked, setPicked] = useState<string | undefined>(selectedLabel);
+  // Rótulo de la opción elegida aquí, atado al id elegido: si el valor cambia por fuera
+  // (otro registro, reinicio del formulario), deja de valer y se usa el del valor actual.
+  const [picked, setPicked] = useState<{ id: string; label: string } | undefined>();
   const { options, loading, error: loadError } = useOptions(endpoint, query, open, getLabel);
-  const shown = useSelectedLabel(endpoint, value, picked ?? selectedLabel, getLabel);
+  const pickedLabel = picked && value !== null && picked.id === String(value) ? picked.label : undefined;
+  const shown = useSelectedLabel(endpoint, value, pickedLabel ?? selectedLabel, getLabel);
 
   return (
     <Field id={id} label={label} required={required} error={error}>
@@ -89,7 +92,7 @@ export function Lookup({
                         key={option.id}
                         value={String(option.id)}
                         onSelect={() => {
-                          setPicked(option.label);
+                          setPicked({ id: String(option.id), label: option.label });
                           onChange(option.id, option.label);
                           setOpen(false);
                         }}

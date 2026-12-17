@@ -1,7 +1,8 @@
 // Arranque de producción (npm run start y contenedor):
 // 1. valida la configuración por entorno y falla nombrando la variable ausente;
 // 2. aplica `prisma migrate deploy` antes de servir;
-// 3. sirve siempre. Si la base no se pudo abrir o migrar, marca DB_UNAVAILABLE=1: el proxy
+// 3. sirve siempre. Si la base no se pudo abrir o migrar (cualquier fallo, incluida una
+//    migración fallida registrada con la base abierta), marca DB_UNAVAILABLE=1: el proxy
 //    responde 503 en las rutas normales y GET /api/health responde 503 (spec app-shell ›
 //    "Base de datos inaccesible"), en vez de dejar el puerto cerrado.
 // Uso: node scripts/start.mjs            → next start
@@ -28,7 +29,7 @@ const migrate = spawnSync(prisma, ["migrate", "deploy"], {
 const env = { ...process.env };
 if (migrate.status !== 0) {
   console.error(
-    "[start] no se pudieron aplicar las migraciones (base de datos inaccesible); " +
+    "[start] no se pudieron aplicar las migraciones (base inaccesible o migración fallida); " +
       "la app arranca en modo degradado: /api/health y las demás rutas responden 503.",
   );
   env.DB_UNAVAILABLE = "1";

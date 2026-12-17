@@ -94,6 +94,11 @@ Etapa Preparar, 2026-12-17, branch `change/001` a partir de `build/volund` (7709
 - Evidência: `revisao.md` item 1; `npm run start` com `DATABASE_URL=file:/dev/null/fauna-review.db` saía com código 1 (reproduzido por `tests/e2e/startup.spec.ts` antes da correção); spec app-shell "Base de datos inaccesible" exige `503` por HTTP.
 - Correção: `scripts/start.mjs` (npm run start e contêiner) valida o ambiente, aplica `prisma migrate deploy` e serve sempre; se a migração falha, define `DB_UNAVAILABLE=1` e `proxy.ts` responde `503 {"detail": "Servicio no disponible."}` em toda rota exceto `/api/health`, que responde `503 {"status":"error"}`. Variável ausente continua parando o arranque com o nome dela.
 
+### A-001-14 — A saúde dizia "ok" com a migração falha e o seletor guardava o nome anterior
+- Tipo: regra · Impacto: médio · Etapa: Implementar (tentativa 3, revisão 2 itens 1 e 2), 2026-12-17
+- Evidência: `revisao.md` (revisão 2) itens 1 e 2. Reproduzido: SQLite descartável com uma migração falha registrada em `_prisma_migrations` → `prisma migrate deploy` sai com 1 (P3009), mas `/api/health` respondia `200 {"status":"ok"}` porque só fazia `SELECT 1`. `Lookup` com `value=1, selectedLabel="Colombia"` re-renderizado com `value=2, selectedLabel="Ecuador"` seguia mostrando "Colombia".
+- Correção: `/api/health` responde `503 {"status":"error"}` sempre que `DB_UNAVAILABLE=1` (qualquer falha de migração), antes do `SELECT 1`; completa A-001-13. `Lookup` guarda o rótulo escolhido junto do id escolhido e só o usa enquanto `value` for esse id; fora disso vale `selectedLabel` ou o nome buscado do valor atual.
+
 ## Decisões
 
 ### D-001-01 — Edição manda só o que mudou, por PATCH
