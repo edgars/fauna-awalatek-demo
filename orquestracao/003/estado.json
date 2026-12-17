@@ -1,8 +1,8 @@
 {
   "change": "003-main-emergencytypes",
   "branch": "change/003",
-  "etapa": "implementar",
-  "situacao": "implementada",
+  "etapa": "verificar",
+  "situacao": "pronta",
   "tentativas": 3,
   "commitInicial": "682ae76",
   "historico": [
@@ -65,6 +65,14 @@
       "corrige": "orquestracao/003/revisao.md (segunda revisão, P2 paginação)",
       "testes": "npm test 92 ok/3 pulados; e2e 29 ok/25 pulados; typecheck, lint, build ok",
       "relatorio": "orquestracao/003/relatorio.md"
+    },
+    {
+      "etapa": "verificar",
+      "data": "2026-12-17",
+      "situacao": "concluida",
+      "resultado": "pronta",
+      "commitVerificado": "33e8e33",
+      "relatorio": "orquestracao/003/verificacao.md"
     }
   ]
 }
