@@ -10,7 +10,7 @@
 
 ## 3. API
 
-- [x] 3.1 `lib/api/admin-guard.ts#assertAdminApi(request)`: punto único de acceso de administración que en esta change no bloquea, con `// TODO(review): D-002-01 requireStaff de la 035 (401/403)`. Verificación: test "Todas las rutas pasan por el punto de acceso" (mock del módulo que rechaza con 403).
+- [x] 3.1 `lib/api/admin-guard.ts#assertAdminApi(request)`: punto único de acceso de administración que, mientras no haya verificación de identidad, niega todo con `401` (D-002-05, sustituye a D-002-01), con `hasAdminAccess()` para las pantallas y `// TODO(review): D-002-05 requireStaff de la 035 (401/403)`. Verificación: test "Todas las rutas pasan por el punto de acceso" (mock del módulo que rechaza con 403) y tests con la guarda real (401 en las cinco rutas, pantallas sin acceso, API pública 200).
 - [x] 3.2 `GET /api/main_configurations` (paginado, orden `id` desc, sin `q`) y `POST` con validación zod (obligatorios, `trim`, máx. 200) en `app/api/main_configurations/route.ts`, con `withApi` y `methods`. Verificación: tests "Lista paginada por la API", "Clave repetida aceptada", "Guardar sin un campo obligatorio" (parte API), "Valor demasiado largo".
 - [x] 3.3 `GET`, `PATCH` (solo lo enviado) y `DELETE` en `app/api/main_configurations/[id]/route.ts`; `PUT` → 405. Verificación: tests "Registro inexistente", "Método no permitido" y de cada verbo con sqlite descartable.
 - [x] 3.4 API pública `app/api/main/configurations/route.ts` y `[id]/route.ts` (solo GET, sin `assertAdminApi`, array `[{"key","value"}]` orden `id` asc; detalle `{"key","value"}`; 404 para inexistente o no numérico). Verificación: tests "Leer la lista sin login", "Detalle inexistente", "Escritura rechazada".

@@ -53,8 +53,12 @@ Construida con `withApi` de la 001 (errores DRF, guarda de escritura por `Origin
 - Validación (zod, `lib/zod.ts`): `key` y `value` texto, `trim`, no vacíos, máximo 200. Faltante o
   vacío → `400 {"key": ["<mensaje>"]}`. `PATCH` valida solo lo enviado.
 - `PUT` y otros métodos → `405` (opción `methods` de `withApi`).
-- Toda ruta llama primero a `assertAdminApi(request)` de `lib/api/admin-guard.ts` (D-002-01): en
-  esta change no bloquea y lleva `// TODO(review): D-002-01 requireStaff de la 035 (401/403)`. Es el
+- Toda ruta llama primero a `assertAdminApi(request)` de `lib/api/admin-guard.ts` (D-002-05, que
+  sustituye a D-002-01): mientras no exista verificación de identidad y rol **niega todo** con
+  `401 {"detail": "Las credenciales de autenticación no se proveyeron."}` y lleva
+  `// TODO(review): D-002-05 requireStaff de la 035 (401/403)`. Las pantallas de alta y edición
+  consultan `hasAdminAccess()` del mismo archivo y muestran "No tienes acceso a esta sección."; la
+  lista muestra el mismo estado por el 401 de la API. Es el
   único punto que la change posterior a la 035 cambiará; ninguna ruta lo omite.
 
 ### API pública del app `/api/main/configurations` (A-16, D-10)
@@ -77,8 +81,9 @@ Construida con `withApi` de la 001 (errores DRF, guarda de escritura por `Origin
 - `isZoneRestrictionEnabled(): Promise<boolean>` — lee `ONLY_EMERGENCIES_WITHIN_ZONE` por `value`;
   devuelve `false` solo si el valor es exactamente `"OFF"`; ausente u otro valor → `true`.
   `// TODO(review): D-17 comportamiento ON/OFF`.
-- `getProximityDistanceMeters(): Promise<number>` — `PROXIMITY_DISTANCE` en metros: entero tras
-  la sintaxis de `int(str)` de Python del legado (espacios en los extremos, signo `+`/`-`, dígitos
+- `getProximityDistanceMeters(): Promise<number>` — `PROXIMITY_DISTANCE` en metros: entero según
+  la sintaxis de `int(str)` de Python del legado (en los extremos solo espacios de la propiedad
+  Unicode `White_Space`, que incluye U+0085 y excluye U+FEFF; A-002-09; signo `+`/`-`, dígitos
   con `_` simple entre ellos; A-002-08); ausente o no entero → `50`. `// TODO(review): D-002-03`.
 - Constantes exportadas: `ONLY_EMERGENCIES_WITHIN_ZONE`, `PROXIMITY_DISTANCE`,
   `DEFAULT_PROXIMITY_DISTANCE = 50`.
@@ -96,13 +101,16 @@ requiresStaff: true }`, sin reordenar las demás.
   pantalla ni regla.
 
 **Non-Goals:**
-- Login y comprobación real de personal (035; D-002-01).
+- Login y comprobación real de personal (035; D-002-05: hasta entonces se niega el acceso).
 - Búsqueda, filtros, unicidad de clave, validación del valor por clave.
 - Migrar datos del legado.
 
 ## Decisions
 
-- **D-002-01** — API de escritura detrás de `assertAdminApi`, punto único que la change posterior a
+- **D-002-05** (sustituye a D-002-01) — API y pantallas de administración detrás de
+  `assertAdminApi`/`hasAdminAccess`, que niegan (401) hasta conectar `requireStaff`; la API pública
+  sigue sin sesión.
+- **D-002-01** (sustituida por D-002-05) — API de escritura detrás de `assertAdminApi`, punto único que la change posterior a
   la 035 conecta a `requireStaff`; pantallas en `app/(app)/(admin)/`.
 - **D-002-02** — sin unicidad en `key`; el lector usa la fila de menor `id`.
 - **D-002-03** — `PROXIMITY_DISTANCE` no entero vale 50.
@@ -113,8 +121,8 @@ requiresStaff: true }`, sin reordenar las demás.
 
 ## Risks / Trade-offs
 
-- [API de escritura abierta hasta conectar `requireStaff`] → punto único `assertAdminApi` con
-  `TODO(review)`; el Planejar abre el hallazgo para la primera change posterior a la 035.
+- [Pantallas de Configuraciones inutilizables hasta conectar `requireStaff`] → aceptado (D-002-05):
+  el acceso se niega con 401; la change posterior a la 035 cambia solo el cuerpo del punto único.
 - [Clave repetida ignorada sin aviso] → aceptado (D-002-02); sugerencia futura: unicidad.
 - [Clientes que no siguen el 308 de la barra final] → solo afecta a GET; ningún cliente HTTP común
   lo deja de seguir.

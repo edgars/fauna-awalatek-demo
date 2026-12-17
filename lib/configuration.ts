@@ -38,7 +38,9 @@ export async function getProximityDistanceMeters(): Promise<number> {
   return meters ?? DEFAULT_PROXIMITY_DISTANCE;
 }
 
-const PYTHON_INT = /^([+-]?)(\p{Nd}+(?:_\p{Nd}+)*)$/u;
+// Los extremos que quita `int()` son exactamente la propiedad Unicode White_Space (U+0085 sí;
+// U+FEFF y U+001C..U+001F no), distinta de `String.trim()`.
+const PYTHON_INT = /^\p{White_Space}*([+-]?)(\p{Nd}+(?:_\p{Nd}+)*)\p{White_Space}*$/u;
 const DECIMAL_DIGIT = /^\p{Nd}$/u;
 
 /** Valor de un dígito decimal Unicode: los `Nd` vienen en bloques contiguos de 10 (0 a 9). */
@@ -54,7 +56,7 @@ function digitValue(char: string): number {
  * los extremos, signo opcional, dígitos decimales con `_` simple entre ellos); `null` si la rechaza.
  */
 export function parsePythonInt(text: string): number | null {
-  const match = PYTHON_INT.exec(text.trim());
+  const match = PYTHON_INT.exec(text);
   if (!match) return null;
   let result = 0;
   for (const char of match[2]) {

@@ -171,3 +171,13 @@ Etapa Preparar, 2026-12-17, branch `change/002` a partir de `build/volund` (682a
 - Evidência: revisão 1, item 2; legado `maps/models.py:78` `int(config.value)`: em Python `int("+120") == 120`, `int("1_200") == 1200`, `int(" 7 ") == 7`; dígitos Unicode decimais também são aceitos.
 - Pacote: `design.md` com `/^-?\d+$/`, que recusava `+120` e `1_200`.
 - Correção: o leitor segue a sintaxe de `int(str)` do Python (espaços nas pontas, sinal `+`/`-` opcional, dígitos decimais com `_` simples entre eles); só o que o legado recusaria (ou a chave ausente) vale 50 (D-002-03). Linha do `design.md` ajustada (não é spec).
+
+## Correções da revisão 2 (Implementar, tentativa 3, 2026-12-17)
+
+### A-002-09 — Espaços nas pontas de `PROXIMITY_DISTANCE`: `String.trim()` não é o que o `int()` do Python remove
+- Evidência: revisão 2, item 1; legado `maps/models.py:78` `int(config.value)`. Levantamento em Python 3.11 de todos os code points `c` com `int(c + "1" + c) == 1`: exatamente os 25 da propriedade Unicode `White_Space` (U+0009–U+000D, U+0020, U+0085, U+00A0, U+1680, U+2000–U+200A, U+2028, U+2029, U+202F, U+205F, U+3000). `String.trim()` do JS inclui U+FEFF e exclui U+0085; `str.isspace()` inclui U+001C–U+001F, que o `int()` recusa. O mesmo levantamento com `/^\p{White_Space}$/u` no Node dá os mesmos 25.
+- Correção: o leitor aceita nas pontas só `\p{White_Space}`; `"\u0085120\u0085"` → 120, `"\uFEFF120"` e `"\u001c120\u001f"` → 50 (D-002-03). `design.md` ajustado.
+
+### Observação — artefatos alinhados à D-002-05 (revisão 2, item 2)
+- `design.md`, `tasks.md` (3.1) e `proposal.md` agora descrevem o 401 provisório e a leitura pública sem sessão.
+- `specs/main-configurations/spec.md` **não foi editado**: a regra do pipeline reserva a edição de spec à etapa Preparar ("Não altere specs"). O requisito "Acceso de administración a la API de pantalla" continua correto quanto ao comportamento (toda rota passa primeiro por `assertAdminApi`; `PUT` → 405); só a referência entre parênteses "(D-002-01, D-06)" deve ler-se "(D-002-05, D-06)". Para o Planejar/Preparar: trocar essa referência no spec, e, se quiserem o 401 provisório como cenário de spec, acrescentá-lo lá (o teste já existe em `tests/api/main-configurations-access.test.ts`).

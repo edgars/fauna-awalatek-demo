@@ -63,6 +63,14 @@ describe("Requirement: Lectura de las claves de validación de reportes", () => 
       ["0x10", 50],
       ["+-1", 50],
       ["1 200", 50],
+      // Revisión 2: `int()` quita en los extremos solo la propiedad Unicode White_Space (no U+FEFF,
+      // ni U+001C..U+001F, que `str.isspace()` sí considera espacio).
+      ["\u0085120\u0085", 120],
+      ["\u001c120\u001f", 50],
+      ["\u00a0\u3000120\u2028", 120],
+      ["\uFEFF120", 50],
+      ["120\uFEFF", 50],
+      ["\u200b120", 50],
     ];
     for (const [value, expected] of cases) {
       await setOnly("PROXIMITY_DISTANCE", value);

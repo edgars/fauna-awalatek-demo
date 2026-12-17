@@ -3,7 +3,7 @@
   "branch": "change/002",
   "etapa": "implementar",
   "situacao": "concluida",
-  "tentativas": 2,
+  "tentativas": 3,
   "commitInicial": "682ae76",
   "historico": [
     {
@@ -38,6 +38,15 @@
       "verificacao": "vitest 82/82, typecheck ok, lint ok, next build ok, openspec validate --strict valid",
       "decisoes": "D-002-05 (substitui D-002-01)",
       "achados": "A-002-08"
+    },
+    {
+      "etapa": "implementar",
+      "data": "2026-12-17",
+      "situacao": "concluida",
+      "tentativa": 3,
+      "corrige": "orquestracao/002/revisao.md (intento 2, itens 1 e 2)",
+      "verificacao": "vitest 82/82, typecheck ok, lint ok, next build ok, openspec validate --strict valid",
+      "achados": "A-002-09"
     }
   ]
 }
