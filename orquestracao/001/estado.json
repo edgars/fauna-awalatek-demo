@@ -1,8 +1,8 @@
 {
   "change": "001-project-foundation",
   "branch": "change/001",
-  "etapa": "revisar",
-  "situacao": "corrigida",
+  "etapa": "verificar",
+  "situacao": "pronta",
   "tentativas": 3,
   "commitInicial": "77096c3",
   "historico": [
@@ -43,6 +43,13 @@
       "corrige": "orquestracao/001/revisao.md (revisão 2, itens 1-2)",
       "verificacao": "npm test 49/49; npm run test:e2e 8 passed, 4 skipped por projeto (inclui build); typecheck e lint verdes; openspec validate --strict: valid; Docker não refeito nesta tentativa",
       "relatorio": "orquestracao/001/relatorio.md"
+    },
+    {
+      "etapa": "verificar",
+      "data": "2026-12-17",
+      "situacao": "pronta",
+      "verificacao": "npm ci, npm test 49/49, typecheck, lint, openspec validate --strict, test:e2e 8 passed/4 skipped por perfil, smoke com banco descartável; Docker nao verificado",
+      "relatorio": "orquestracao/001/verificacao.md"
     }
   ]
 }
