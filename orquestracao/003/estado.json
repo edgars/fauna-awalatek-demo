@@ -1,0 +1,23 @@
+{
+  "change": "003-main-emergencytypes",
+  "branch": "change/003",
+  "etapa": "preparar",
+  "situacao": "preparada",
+  "tentativas": 0,
+  "commitInicial": "682ae76",
+  "historico": [
+    {
+      "etapa": "preparar",
+      "data": "2026-12-17",
+      "situacao": "iniciada",
+      "commit": "682ae76"
+    },
+    {
+      "etapa": "preparar",
+      "data": "2026-12-17",
+      "situacao": "concluida",
+      "validacao": "openspec validate 003-main-emergencytypes --strict: valid",
+      "decisoes": "orquestracao/003/decisoes.md (A-003-01..06, D-003-01..05)"
+    }
+  ]
+}
