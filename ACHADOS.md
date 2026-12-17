@@ -11,6 +11,13 @@ código original pelo MCP da RNC (`getSourceFile`, `getModuleRules`, `getModuleS
 - **Decisões gerais:** D-01 a D-32, todas na opção A; uma linha por decisão em
   `openspec/config.yaml` › "Decisões do pipeline".
 - **Loop:** reordenado pela dependência real em `AGENTS.md` e `orquestracao/estado.json` (D-02).
+- **Planejar (rodada 1, 2026-12-17):** nenhuma change juntada, devolvida ou bloqueada ainda, então
+  não há decisões nem achados de change para copiar. O texto do Loop no `AGENTS.md` e no
+  `config.yaml` passou para o modo em grupos de até 3. Conferidas as linhas de "Decisões do
+  pipeline" contra este arquivo: só a D-17 estava cortada (faltava `PROXIMITY_DISTANCE` em metros,
+  padrão 50) e foi completada; nenhuma decisão cria duas variáveis para o mesmo valor
+  (`AUTH_SECRET` é a mesma chave em 035 e 036, de propósito). Grupo 1 em
+  `orquestracao/grupo.json`: só `001-project-foundation`, que roda sozinha.
 - **Changes novas** (o que o legado tem e o pacote não cobria): 035-auth-and-access,
   036-company-context, 037-companies-company-maps, 038-notifications2-notifications,
   039-maps-import, 040-emergencies-reports, 041-emergencies-public-report, 042-dashboard,

@@ -453,5 +453,16 @@
     "045-emergencies-mobile-api",
     "042-dashboard",
     "043-geo-viewer"
-  ]
+  ],
+  "planejar": {
+    "situacao": "concluida",
+    "data": "2026-12-17",
+    "rodada": 1,
+    "juntadas": [],
+    "devolvidas": [],
+    "bloqueadas": [],
+    "grupo": {
+      "1": "001-project-foundation"
+    }
+  }
 }
